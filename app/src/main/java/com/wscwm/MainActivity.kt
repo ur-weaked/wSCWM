@@ -1158,7 +1158,7 @@ fun ScreenshotCropperScreen() {
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "100% offline processing (zero internet permission). Automatically trims fullscreen & long screenshots, skips cropping for smaller partial captures, applies an optional PNG watermark, and copies the URI.",
+                                text = "Open-source, 100% offline and no unnecessary permissios. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark, and copies the the image to your clipboard.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -1169,11 +1169,11 @@ fun ScreenshotCropperScreen() {
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("1. Grant Storage & Notification permissions.", style = MaterialTheme.typography.bodySmall)
-                            Text("2. Expand Screenshot Folder, select a fullscreen screenshot for the top preview, and approve your Screenshots folder.", style = MaterialTheme.typography.bodySmall)
-                            Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots crop.", style = MaterialTheme.typography.bodySmall)
-                            Text("4. Set Top, Bottom, Left, and Right trim pixels for Portrait & Landscape and tap Save Trim.", style = MaterialTheme.typography.bodySmall)
-                            Text("5. Optionally expand Watermark (.PNG) to select a PNG watermark and pick its position from the dropdown.", style = MaterialTheme.typography.bodySmall)
+                            Text("1. Grant Storage & Notification permissions. Notification keep the app active, and storage allows saving the screenshot.", style = MaterialTheme.typography.bodySmall)
+                            Text("2. Select a fullscreen screenshot for the top preview, and allow access to your Screenshots folder.", style = MaterialTheme.typography.bodySmall)
+                            Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots gets cropped.", style = MaterialTheme.typography.bodySmall)
+                            Text("4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap Save Trim.", style = MaterialTheme.typography.bodySmall)
+                            Text("5. Optional: Select a .PNG watermark and choose its position from the dropdown.", style = MaterialTheme.typography.bodySmall)
                             Text("6. Tap Start Background Monitor at the bottom. Set App Battery Usage to Unrestricted in Android Settings so the monitor stays active.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
