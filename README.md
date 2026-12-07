@@ -3,14 +3,14 @@
 **beta 3.4 • weaked**
 Screenshot Crop, Watermark.
 
-A 100% offline Android utility (zero internet permission) that watches your Screenshots folder in the background, trims unwanted status/navigation bars on fullscreen and scrolling screenshots, optionally overlays a PNG watermark, copies the processed image URI to your clipboard, and plays an optional confirmation chime.
+A 100% offline Android utility (zero internet permission) that watches your Screenshots folder in the background, trims unwanted status/navigation bars on fullscreen and scrolling screenshots, optionally overlays a PNG watermark, copies the processed image to your clipboard, and plays an optional confirmation chime.
 
 ## Features
 - **Zero Internet Permission:** All image processing stays strictly on-device.
 - **Smart Fullscreen & Scrolling Trim:** Separate **Portrait** and **Landscape** 4-edge pixel trims (`Top / Bottom / Left / Right`). Captures smaller than your configured screen size bypass cropping automatically while still receiving watermarks and clipboard copy.
 - **Live Alignment Preview:** Inspect trim regions and watermark placement on a real screenshot before starting the background monitor.
 - **PNG Watermark Placement:** Supports Top Left, Top Right, **Center**, Bottom Left, Bottom Right, and Custom X/Y coordinates with automatic 30% max scaling.
-- **Optional Copy Chime:** Toggle *"Play a sound after image is copied"* (`app/src/main/res/raw/beep.mp3`).
+- **Optional Copy Chime:** Toggle *"Play a sound after image is copied"* 
 - **Safe Foreground Watcher:** Tracks live service state, drops duplicate/queued bursts down to the latest capture, and requires at least one trim value or watermark before starting.
 
 ## Setup on Android
