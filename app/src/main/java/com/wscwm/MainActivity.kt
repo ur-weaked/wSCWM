@@ -1158,7 +1158,7 @@ fun ScreenshotCropperScreen() {
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Open-source, 100% offline and no unnecessary permissios. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark, and copies the the image to your clipboard.",
+                                text = "Open-source, 100% offline and no unnecessary permissions. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark, and copies the the image to your clipboard.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
