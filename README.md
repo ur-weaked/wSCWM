@@ -20,15 +20,6 @@ A 100% offline Android utility (zero internet permission) that watches your Scre
 4. Configure **Portrait / Landscape** edge trims and tap **Save Trim** (or select a **Watermark (.PNG)**).
 5. Tap **Start Background Monitor** at the bottom. Set **App Battery Usage** to **Unrestricted** in Android Settings so the monitor stays alive reliably.
 
-## Signed Release Builds (GitHub Actions)
-This repository uses Node 24 GitHub Actions (`checkout@v6`, `setup-java@v5`, `setup-gradle@v6`, `upload-artifact@v6`).
-
-- Push to `main` / `master` builds `app-debug.apk`.
-- To build a **signed `app-release.apk`** (allowing direct in-place upgrades without uninstalling) and attach it automatically on `v*` tags, add these four Repository Secrets in **Settings -> Secrets and variables -> Actions**:
-  - `SIGNING_KEYSTORE_BASE64`: base64-encoded `.jks` / `.keystore` file
-  - `KEYSTORE_PASSWORD`
-  - `KEY_ALIAS`
-  - `KEY_PASSWORD`
 
 ## License
 MIT — see [LICENSE](LICENSE).
