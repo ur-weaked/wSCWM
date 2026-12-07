@@ -13,12 +13,16 @@ A 100% offline Android utility (zero internet permission) that watches your Scre
 - **Optional Copy Chime:** Toggle *"Play a sound after image is copied"* 
 - **Safe Foreground Watcher:** Tracks live service state, drops duplicate/queued bursts down to the latest capture, and requires at least one trim value or watermark before starting.
 
-## Setup on Android
-1. Install the APK and grant **Storage / Photos** and **Notifications** permissions.
-2. Expand **Screenshot Folder**, select a fullscreen screenshot for the live preview, and tap **Use this folder** on your Screenshots directory.
-3. Confirm **Device Screen Size** (Auto or custom).
-4. Configure **Portrait / Landscape** edge trims and tap **Save Trim** (or select a **Watermark (.PNG)**).
-5. Tap **Start Background Monitor** at the bottom. Set **App Battery Usage** to **Unrestricted** in Android Settings so the monitor stays alive reliably.
+## Instructions for use
+
+1. Grant Storage and Notifications permissions.
+2. Screenshot Folder: Select a fullscreen screenshot for the live preview, then choose your Screenshots folder.
+3. Confirm your device screen size (Auto or Manual). Screenshots smaller than the set screen size won’t be cropped. Fullscreen and long screenshots will be cropped.
+4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap **Save Trim**.
+5. Optional: Select a PNG watermark and choose its position from the dropdown.
+6. Tap Start Background Monitor.
+
+**Tip:** To help the background monitor stay active, set the app’s battery usage to **Unrestricted** in Android Settings.
 
 
 ## License
