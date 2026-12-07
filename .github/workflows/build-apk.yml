@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -37,7 +39,7 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Build Signed Release APK
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_SIGNING_KEYSTORE == 'true' }}
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -45,11 +47,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           ANDROID_KEYSTORE_PATH: /tmp/release.keystore
         run: |
-          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > /tmp/release.keystore
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > /tmp/release.keystore
           gradle assembleRelease
 
       - name: Upload Signed Release APK
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_SIGNING_KEYSTORE == 'true' }}
         uses: actions/upload-artifact@v6
         with:
           name: screenshot-cwm-release-apk
