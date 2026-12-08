@@ -54,4 +54,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" "app/build/outputs/apk/release/ScreenshotCWM-${{ github.ref_name }}.apk" --generate-notes
+          VERSION_CODE=$(sed -nE 's/.*versionCode *= *([0-9]+).*/\1/p' app/build.gradle.kts | head -n1)
+          VERSION_NAME=$(sed -nE 's/.*versionName *= *"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)
+          CHANGELOG_FILE="fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+          PRERELEASE_FLAG=""
+          if echo "${{ github.ref_name }} ${VERSION_NAME}" | grep -qiE '(beta|alpha|rc|wip)'; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+          if [ -f "$CHANGELOG_FILE" ]; then
+            gh release create "${{ github.ref_name }}" \
+              "app/build/outputs/apk/release/ScreenshotCWM-${{ github.ref_name }}.apk" \
+              --title "Screenshot CWM ${VERSION_NAME:-${{ github.ref_name }}}" \
+              --notes-file "$CHANGELOG_FILE" \
+              $PRERELEASE_FLAG
+          else
+            gh release create "${{ github.ref_name }}" \
+              "app/build/outputs/apk/release/ScreenshotCWM-${{ github.ref_name }}.apk" \
+              --title "Screenshot CWM ${VERSION_NAME:-${{ github.ref_name }}}" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi

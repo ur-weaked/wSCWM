@@ -1169,9 +1169,9 @@ fun ScreenshotCropperScreen() {
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("1. Grant Storage & Notification permissions. Notification keep the app active, and storage allows saving the screenshot.", style = MaterialTheme.typography.bodySmall)
+                            Text("1. Grant Storage & Notification permissions. Notifications keep the app active, and storage allows saving the screenshot.", style = MaterialTheme.typography.bodySmall)
                             Text("2. Select a fullscreen screenshot for the top preview, and allow access to your Screenshots folder.", style = MaterialTheme.typography.bodySmall)
-                            Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots gets cropped.", style = MaterialTheme.typography.bodySmall)
+                            Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots get cropped.", style = MaterialTheme.typography.bodySmall)
                             Text("4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap Save Trim.", style = MaterialTheme.typography.bodySmall)
                             Text("5. Optional: Select a .PNG watermark and choose its position from the dropdown.", style = MaterialTheme.typography.bodySmall)
                             Text("6. Tap Start Background Monitor at the bottom. Set App Battery Usage to Unrestricted in Android Settings so the monitor stays active.", style = MaterialTheme.typography.bodySmall)

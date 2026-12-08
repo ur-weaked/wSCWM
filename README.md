@@ -1,29 +1,59 @@
 # Screenshot CWM
 
-**beta 3.4 • weaked**
+**beta 3.4 • weaked**  
 Screenshot Crop, Watermark.
 
-A 100% offline Android utility (zero internet permission) that watches your Screenshots folder in the background, trims unwanted status/navigation bars on fullscreen and scrolling screenshots, optionally overlays a PNG watermark, copies the processed image to your clipboard, and plays an optional confirmation chime.
+[![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Beta%20(WIP)-d97706.svg)](CHANGELOG.md)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-348658.svg)](app/build.gradle.kts)
+[![Offline](https://img.shields.io/badge/Internet-Offline%20Only-348658.svg)](app/src/main/AndroidManifest.xml)
+[![Releases](https://img.shields.io/github/v/release/ur-weaked/wSCWM?include_prereleases&color=348658)](https://github.com/ur-weaked/wSCWM/releases)
 
-## Features
-- **Zero Internet Permission:** All image processing stays strictly on-device.
-- **Smart Fullscreen & Scrolling Trim:** Separate **Portrait** and **Landscape** 4-edge pixel trims (`Top / Bottom / Left / Right`). Captures smaller than your configured screen size bypass cropping automatically while still receiving watermarks and clipboard copy.
-- **Live Alignment Preview:** Inspect trim regions and watermark placement on a real screenshot before starting the background monitor.
-- **PNG Watermark Placement:** Supports Top Left, Top Right, **Center**, Bottom Left, Bottom Right, and Custom X/Y coordinates with automatic 30% max scaling.
-- **Optional Copy Chime:** Toggle *"Play a sound after image is copied"* 
-- **Safe Foreground Watcher:** Tracks live service state, drops duplicate/queued bursts down to the latest capture, and requires at least one trim value or watermark before starting.
+Automatically trim status bars and navigation bars from your screenshots, add an optional watermark, and copy the finished image to your clipboard—all 100% offline.
 
-## Instructions for use
+> **Beta / Work in Progress:** This app is still in beta. Core features work offline day-to-day, and updates are released when fixes or improvements are needed.
 
-1. Grant Storage and Notifications permissions.
-2. Screenshot Folder: Select a fullscreen screenshot for the live preview, then choose your Screenshots folder.
-3. Confirm your device screen size (Auto or Manual). Screenshots smaller than the set screen size won’t be cropped. Fullscreen and long screenshots will be cropped.
-4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap **Save Trim**.
-5. Optional: Select a PNG watermark and choose its position from the dropdown.
-6. Tap Start Background Monitor.
+## Download
+Get the latest signed app installer from [**GitHub Releases**](https://github.com/ur-weaked/wSCWM/releases). Download the `.apk` file and tap it on your Android phone to install. See [**What's New (CHANGELOG.md)**](CHANGELOG.md) for version history.
 
-**Tip:** To help the background monitor stay active, set the app’s battery usage to **Unrestricted** in Android Settings.
+## What It Does
+- **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
+- **Instant back-to-back captures:** Each new screenshot is processed right away as soon as it finishes saving (if multiple finish in the same instant, only the newest one is processed).
+- **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark and copying it.
+- **Optional PNG watermark:** Place any transparent PNG logo in a corner, in the center, or at your own custom X/Y position.
+- **Ready to paste + optional chime:** Copies the finished screenshot straight to your clipboard and can play a short chime when ready.
+- **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
 
+## How to Use
+1. Open the app and grant **Storage** and **Notifications** permissions when asked.
+2. Open **Screenshot Folder**, pick a fullscreen screenshot for the live preview, and allow access to your Screenshots folder.
+3. Check **Device Screen Size** (auto-detected, or type your own). Screenshots smaller than this skip cropping; fullscreen and long screenshots get cropped.
+4. Enter how many pixels to trim from each side for portrait and landscape screenshots, then tap **Save Trim**.
+5. *(Optional)* Open **Watermark** to pick a PNG image and choose where to place it.
+6. Tap **Start Background Monitor** at the bottom.
+
+**Tip:** For best reliability in the background, set this app’s battery usage to **Unrestricted** in your phone's Android Settings.
+
+## Permissions & Privacy
+| Permission | Why it is needed |
+| --- | --- |
+| **Photos & Media (Storage)** | Notices when a new screenshot finishes saving so it can be processed |
+| **Notifications** | Keeps the background monitor active and shows when it is running |
+| **Screenshots Folder Access** | Saves the cropped/watermarked image back into the folder you choose |
+| **Internet** | **Not used** — this app has no internet permission and never goes online |
+
+<details>
+<summary>For Developers &amp; F-Droid</summary>
+
+- **Toolchain:** JDK 17, Gradle `8.10.2` ([gradle-wrapper.properties](gradle/wrapper/gradle-wrapper.properties)), Android Gradle Plugin `8.7.3`, Jetpack Compose (`compileSdk = 35`, `minSdk = 26`).
+- **FOSS Clean:** Zero proprietary SDKs or Google Play Services dependencies; `dependenciesInfo` is disabled in [app/build.gradle.kts](app/build.gradle.kts) for F-Droid compatibility.
+- **Store Metadata:** Fastlane listing files live under [fastlane/metadata/android/en-US](fastlane/metadata/android/en-US).
+
+```bash
+gradle assembleRelease
+```
+
+</details>
 
 ## License
 MIT — see [LICENSE](LICENSE).

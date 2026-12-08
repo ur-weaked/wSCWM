@@ -54,6 +54,9 @@ class ScreenshotWatcherService : Service() {
     private var backgroundHandler: Handler? = null
     private var observer: ContentObserver? = null
 
+    private data class MediaCandidate(val id: Long, val displayName: String)
+
+    private var watcherStartedAtSec: Long = 0L
     private val processedIds = Collections.synchronizedSet(mutableSetOf<Long>())
     private val inFlightIds = Collections.synchronizedSet(mutableSetOf<Long>())
 
@@ -70,6 +73,9 @@ class ScreenshotWatcherService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
         startForeground(1001, createNotification())
+        if (!_isRunning.value) {
+            watcherStartedAtSec = System.currentTimeMillis() / 1000L
+        }
         _isRunning.value = true
         registerObserver()
         return START_STICKY
@@ -143,18 +149,25 @@ class ScreenshotWatcherService : Service() {
         val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
 
         val rootTreeUri = Uri.parse(treeUriStr)
-        val thirtySecondsAgo = (System.currentTimeMillis() / 1000) - 30
+        val nowSec = System.currentTimeMillis() / 1000L
+        val thirtySecondsAgo = nowSec - 30L
+        val minModifiedSec = if (watcherStartedAtSec > 0L) {
+            maxOf(thirtySecondsAgo, watcherStartedAtSec - 1L)
+        } else {
+            thirtySecondsAgo
+        }
 
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_MODIFIED,
             MediaStore.Images.Media.DATE_ADDED
         )
 
         val selectionClause = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%' AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+            "${MediaStore.Images.Media.DATE_MODIFIED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%' AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
         } else {
-            "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%'"
+            "${MediaStore.Images.Media.DATE_MODIFIED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%'"
         }
 
         val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -162,11 +175,14 @@ class ScreenshotWatcherService : Service() {
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selectionClause)
                 putStringArray(
                     android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                    arrayOf(thirtySecondsAgo.toString())
+                    arrayOf(minModifiedSec.toString())
                 )
-                putString(
+                putStringArray(
                     android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                    MediaStore.Images.Media.DATE_ADDED
+                    arrayOf(
+                        MediaStore.Images.Media.DATE_MODIFIED,
+                        MediaStore.Images.Media._ID
+                    )
                 )
                 putInt(
                     android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
@@ -179,75 +195,95 @@ class ScreenshotWatcherService : Service() {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selectionClause,
-                arrayOf(thirtySecondsAgo.toString()),
-                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+                arrayOf(minModifiedSec.toString()),
+                "${MediaStore.Images.Media.DATE_MODIFIED} DESC, ${MediaStore.Images.Media._ID} DESC"
             )
         }
 
-        var imageId = -1L
-        var displayName: String? = null
+        val candidates = mutableListOf<MediaCandidate>()
 
         cursor?.use {
-            if (it.moveToFirst()) {
-                val id = it.getLong(it.getColumnIndexOrThrow(MediaStore.Images.Media._ID))
+            val idCol = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            val nameCol = it.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            while (it.moveToNext()) {
+                val id = it.getLong(idCol)
                 if (!processedIds.contains(id) && !inFlightIds.contains(id)) {
-                    imageId = id
-                    displayName = it.getString(it.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
+                    val name = it.getString(nameCol)
+                    if (!name.isNullOrBlank()) {
+                        candidates.add(MediaCandidate(id, name))
+                    }
                 }
             }
         }
 
-        if (imageId == -1L || displayName == null) return
-        if (!inFlightIds.add(imageId)) return
+        if (candidates.isEmpty()) return
 
-        try {
-            var targetDocUri: Uri? = null
-            for (attempt in 1..4) {
-                targetDocUri = findFileUriInTree(rootTreeUri, displayName!!)
-                if (targetDocUri != null) break
-                delay(250)
-            }
+        var chosenCandidate: MediaCandidate? = null
+        var targetDocUri: Uri? = null
+        val staleBurstIds = mutableListOf<Long>()
 
-            if (targetDocUri != null) {
-                val outcome = ImageProcessor.processAndOverwrite(
-                    context = this@ScreenshotWatcherService,
-                    targetFileUri = targetDocUri,
-                    refScreenWidth = refW,
-                    refScreenHeight = refH,
-                    portraitTrim = portraitTrim,
-                    landscapeTrim = landscapeTrim,
-                    watermarkFile = watermarkFile,
-                    watermarkPosition = wmPosition,
-                    watermarkX = wmX,
-                    watermarkY = wmY
-                )
-
-                if (outcome.success) {
-                    processedIds.add(imageId)
-                    persistProcessedId(imageId)
-
-                    val mediaUri = ContentUris.withAppendedId(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        imageId
-                    )
-                    withContext(Dispatchers.Main) {
-                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        clipboard?.setPrimaryClip(
-                            ClipData.newUri(contentResolver, "Screenshot", mediaUri)
-                        )
-                        if (playDingOnCopy) {
-                            playCopyDing()
-                        }
-                        Toast.makeText(
-                            applicationContext,
-                            "Screenshot Copied!",
-                            Toast.LENGTH_SHORT
-                        ).show()
+        for (attempt in 1..4) {
+            val treeFiles = listTreeDocumentsByName(rootTreeUri)
+            for (candidate in candidates) {
+                val matchedUri = treeFiles[candidate.displayName]
+                if (matchedUri != null) {
+                    if (chosenCandidate == null) {
+                        chosenCandidate = candidate
+                        targetDocUri = matchedUri
+                    } else {
+                        staleBurstIds.add(candidate.id)
                     }
                 }
             }
+            if (chosenCandidate != null) break
+            if (attempt < 4) delay(250)
+        }
+
+        val chosen = chosenCandidate ?: return
+        val chosenDocUri = targetDocUri ?: return
+        if (!inFlightIds.add(chosen.id)) return
+
+        try {
+            val outcome = ImageProcessor.processAndOverwrite(
+                context = this@ScreenshotWatcherService,
+                targetFileUri = chosenDocUri,
+                refScreenWidth = refW,
+                refScreenHeight = refH,
+                portraitTrim = portraitTrim,
+                landscapeTrim = landscapeTrim,
+                watermarkFile = watermarkFile,
+                watermarkPosition = wmPosition,
+                watermarkX = wmX,
+                watermarkY = wmY
+            )
+
+            if (outcome.success) {
+                val idsToMark = mutableListOf(chosen.id)
+                idsToMark.addAll(staleBurstIds)
+                processedIds.addAll(idsToMark)
+                persistProcessedIds(idsToMark)
+
+                val mediaUri = ContentUris.withAppendedId(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    chosen.id
+                )
+                withContext(Dispatchers.Main) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        ClipData.newUri(contentResolver, "Screenshot", mediaUri)
+                    )
+                    if (playDingOnCopy) {
+                        playCopyDing()
+                    }
+                    Toast.makeText(
+                        applicationContext,
+                        "Screenshot Copied!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         } finally {
-            inFlightIds.remove(imageId)
+            inFlightIds.remove(chosen.id)
         }
     }
 
@@ -294,7 +330,8 @@ class ScreenshotWatcherService : Service() {
         }
     }
 
-    private fun findFileUriInTree(treeUri: Uri, targetName: String): Uri? {
+    private fun listTreeDocumentsByName(treeUri: Uri): Map<String, Uri> {
+        val result = HashMap<String, Uri>()
         val documentId = DocumentsContract.getTreeDocumentId(treeUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
 
@@ -308,20 +345,20 @@ class ScreenshotWatcherService : Service() {
             val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
 
             while (cursor.moveToNext()) {
-                if (cursor.getString(nameCol) == targetName) {
-                    val childDocId = cursor.getString(idCol)
-                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, childDocId)
-                }
+                val childDocId = cursor.getString(idCol) ?: continue
+                val childName = cursor.getString(nameCol) ?: continue
+                result[childName] = DocumentsContract.buildDocumentUriUsingTree(treeUri, childDocId)
             }
         }
-        return null
+        return result
     }
 
-    private fun persistProcessedId(id: Long) {
+    private fun persistProcessedIds(ids: Collection<Long>) {
+        if (ids.isEmpty()) return
         val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         val currentSet = prefs.getStringSet("processed_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
         if (currentSet.size > 150) currentSet.clear()
-        currentSet.add(id.toString())
+        ids.forEach { currentSet.add(it.toString()) }
         prefs.edit().putStringSet("processed_ids", currentSet).apply()
     }
 
