@@ -6,5 +6,5 @@ Fixed
 
 Added & Changed
 - Added Center watermark placement in settings and live preview.
-- Updated status bar icon to match the app logo at 2dp line weight.
+- Updated status bar icon to match the app logo.
 - Added Changelog, plain-language README, and F-Droid metadata.
