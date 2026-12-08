@@ -1,7 +1,10 @@
 # Changelog
 
-> **Status: Beta (Work in Progress)**  
-> Screenshot CWM is currently in beta. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
+> **Status: (Work in Progress)**  
+> Screenshot CWM is currently is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
+
+##
+
 
 ## beta 4.0 — *Work in Progress*
 **Fixed**
