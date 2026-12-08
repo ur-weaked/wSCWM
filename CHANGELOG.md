@@ -11,8 +11,8 @@
 
 **Added & Changed**
 - Added **Center** watermark placement in settings and live preview.
-- Updated the active monitor status bar icon to match the app logo at a clearer 2dp line weight.
-- Simplified `README.md` for everyday users and added `CHANGELOG.md`, MIT `LICENSE`, and F-Droid metadata.
+- Updated the active monitor status bar icon to match the app logo.
+- Simplified `README.md` for everyday users and added `CHANGELOG.md`, MIT `LICENSE`, and metadata.
 - Connected GitHub Actions tag releases to automatically pull release notes from `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` and mark `beta`/`wip` tags as pre-releases.
 
 ## beta 3.3 (Build 3) — *Initial Public Release*
