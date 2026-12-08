@@ -238,6 +238,7 @@ fun ScreenshotCropperScreen() {
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var infoSection by remember { mutableStateOf("info") }
+    var showClearWatermarkDialog by remember { mutableStateOf(false) }
 
     var expandFolder by remember { mutableStateOf(false) }
     var expandScreen by remember { mutableStateOf(false) }
@@ -895,13 +896,7 @@ fun ScreenshotCropperScreen() {
                         Text("Select PNG Image")
                     }
                     if (hasWatermark) {
-                        OutlinedButton(onClick = {
-                            if (watermarkFile.exists()) watermarkFile.delete()
-                            prefs.edit().remove("watermark_name").apply()
-                            hasWatermark = false
-                            watermarkPreview = null
-                            watermarkName = null
-                        }) {
+                        OutlinedButton(onClick = { showClearWatermarkDialog = true }) {
                             Text("Clear")
                         }
                     }
@@ -919,18 +914,47 @@ fun ScreenshotCropperScreen() {
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = wmDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.50f),
+                            focusedBorderColor = AppGreen,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            focusedLabelColor = MaterialTheme.colorScheme.primary
+                        ),
                         modifier = Modifier
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
                     ExposedDropdownMenu(
                         expanded = wmDropdownExpanded,
-                        onDismissRequest = { wmDropdownExpanded = false }
+                        onDismissRequest = { wmDropdownExpanded = false },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                     ) {
                         positions.forEach { (id, label) ->
+                            val isSelected = id == watermarkPosition
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = {
+                                    Text(
+                                        text = label,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isSelected) AppGreen.copy(alpha = 0.16f) else Color.Transparent
+                                    ),
                                 onClick = {
                                     watermarkPosition = id
                                     prefs.edit().putString("wm_position", id).apply()
@@ -1197,6 +1221,65 @@ fun ScreenshotCropperScreen() {
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(if (infoSection == "info") "Instructions" else "Back")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClearWatermarkDialog) {
+        Dialog(onDismissRequest = { showClearWatermarkDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                shadowElevation = 12.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Clear Watermark?",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Remove ${watermarkName ?: "watermark.png"}? Screenshots will still crop and save without an overlay until you pick a new PNG.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showClearWatermarkDialog = false },
+                            shape = RoundedCornerShape(22.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = {
+                                if (watermarkFile.exists()) watermarkFile.delete()
+                                prefs.edit().remove("watermark_name").apply()
+                                hasWatermark = false
+                                watermarkPreview = null
+                                watermarkName = null
+                                showClearWatermarkDialog = false
+                                Toast.makeText(context, "Watermark cleared", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Clear")
                         }
                     }
                 }
