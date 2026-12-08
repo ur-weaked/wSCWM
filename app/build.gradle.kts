@@ -53,6 +53,11 @@ android {
     buildFeatures {
         compose = true
     }
+    dependenciesInfo {
+        // Required by F-Droid: omits Google's encrypted dependency metadata block from APKs/AABs
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 dependencies {

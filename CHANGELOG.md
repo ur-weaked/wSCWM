@@ -1,0 +1,31 @@
+# Changelog
+
+> **Status: Beta (Work in Progress)**  
+> Screenshot CWM is currently in beta. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
+
+## beta 3.4 (Build 4) — *Work in Progress*
+**Fixed**
+- Fixed a MediaStore sorting bug where taking screenshots back-to-back stalled for ~25–30 seconds or processed an older screenshot instead of the newest one.
+- Switched detection to finished-save timestamps so long scrolling screenshots (30–60+ seconds) still process right after saving.
+- Prevented rapid-fire bursts or older captures from overwriting your clipboard with stale images.
+
+**Added & Changed**
+- Added **Center** watermark placement in settings and live preview.
+- Updated the active monitor status bar icon to match the app logo at a clearer 2dp line weight.
+- Simplified `README.md` for everyday users and added `CHANGELOG.md`, MIT `LICENSE`, and F-Droid metadata.
+- Connected GitHub Actions tag releases to automatically pull release notes from `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` and mark `beta`/`wip` tags as pre-releases.
+
+## beta 3.3 (Build 3) — *Initial Public Release*
+- Automatic background screenshot watcher with zero internet permission.
+- Separate Portrait and Landscape 4-edge pixel trims with automatic crop bypass for partial screenshots smaller than your screen size.
+- Optional transparent PNG watermark (corner or custom X/Y placement) with automatic scaling.
+- Automatic clipboard copy with optional confirmation chime sound.
+
+<details>
+<summary>How release versioning works</summary>
+
+1. Update `versionCode` (e.g. `5`) and `versionName` (e.g. `"beta 3.5"` or `"1.0"`) in `app/build.gradle.kts`.
+2. Add matching release notes at `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` and summarize them in `CHANGELOG.md`.
+3. Push a matching `v*` tag (for example `v3.5-beta`). GitHub Actions automatically builds the signed APK, uses the changelog file for the release notes, and marks `beta`/`wip` versions as Pre-releases.
+
+</details>
