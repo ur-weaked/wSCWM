@@ -1,6 +1,6 @@
 # Screenshot CWM
 
-**beta 3.4 • weaked**  
+**beta 4.0 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
