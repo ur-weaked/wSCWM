@@ -4,9 +4,11 @@
 > Screenshot CWM is currently is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
 ## 4.0.1 (work in progress)
-**Changed & Improved**
+**Changed**
 - Styled the **Watermark Position** dropdown menu with translucent glass, rounded corners, an emerald accent border, and a highlighted active selection (replacing gray menu background in dark-mode).
-- Added a **"Clear Watermark?"** confirmation dialog before deleting your saved watermark PNG so it isn't cleared by accident.
+**Added**
+- A **"Clear Watermark?"** confirmation dialog before deleting your saved watermark PNG so it isn't cleared by accident.
+- Tap the Live Preview image to view an expanded preview pop-up. 
 
 ## beta 4.0 — *Work in Progress*
 **Fixed**
