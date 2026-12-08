@@ -26,6 +26,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -51,14 +52,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
@@ -239,6 +244,7 @@ fun ScreenshotCropperScreen() {
     var showInfoDialog by remember { mutableStateOf(false) }
     var infoSection by remember { mutableStateOf("info") }
     var showClearWatermarkDialog by remember { mutableStateOf(false) }
+    var showEnlargedPreview by remember { mutableStateOf(false) }
 
     var expandFolder by remember { mutableStateOf(false) }
     var expandScreen by remember { mutableStateOf(false) }
@@ -479,7 +485,6 @@ fun ScreenshotCropperScreen() {
                         )
                     }
 
-                    val accentColor = MaterialTheme.colorScheme.primary
                     val aspect = previewW.toFloat() / previewH.toFloat()
                     Box(
                         modifier = Modifier
@@ -487,141 +492,29 @@ fun ScreenshotCropperScreen() {
                             .heightIn(max = 260.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
+                        PreviewCanvasBox(
+                            previewBitmap = previewBitmap,
+                            previewW = previewW,
+                            previewH = previewH,
+                            safeTopPx = safeTopPx,
+                            safeLeftPx = safeLeftPx,
+                            trimR = trimR,
+                            trimB = trimB,
+                            actualKeptW = actualKeptW,
+                            actualKeptH = actualKeptH,
+                            isPreviewBypassed = isPreviewBypassed,
+                            hasWatermark = hasWatermark,
+                            watermarkPreview = watermarkPreview,
+                            watermarkPosition = watermarkPosition,
+                            watermarkXInput = watermarkXInput,
+                            watermarkYInput = watermarkYInput,
+                            cornerRadius = 12.dp,
                             modifier = Modifier
                                 .aspectRatio(aspect.coerceIn(0.3f, 3.0f))
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            if (previewBitmap != null) {
-                                Image(
-                                    bitmap = previewBitmap!!,
-                                    contentDescription = "Live screenshot preview",
-                                    contentScale = ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(10.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "09:41",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "${previewW}×${previewH} Homescreen",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .width(48.dp)
-                                            .height(3.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.onSurfaceVariant)
-                                            .align(Alignment.CenterHorizontally)
-                                    )
-                                }
-                            }
-
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val topPx = (safeTopPx.toFloat() / previewH) * size.height
-                                val leftPx = (safeLeftPx.toFloat() / previewW) * size.width
-                                val keptW = (actualKeptW.toFloat() / previewW) * size.width
-                                val keptH = (actualKeptH.toFloat() / previewH) * size.height
-                                val shade = Color(0x88000000)
-
-                                if (!isPreviewBypassed) {
-                                    if (topPx > 0f) {
-                                        drawRect(shade, Offset.Zero, Size(size.width, min(topPx, size.height)))
-                                    }
-                                    if (topPx + keptH < size.height) {
-                                        drawRect(shade, Offset(0f, topPx + keptH), Size(size.width, size.height - (topPx + keptH)))
-                                    }
-                                    if (leftPx > 0f) {
-                                        drawRect(shade, Offset(0f, topPx), Size(min(leftPx, size.width), keptH))
-                                    }
-                                    if (leftPx + keptW < size.width) {
-                                        drawRect(shade, Offset(leftPx + keptW, topPx), Size(size.width - (leftPx + keptW), keptH))
-                                    }
-                                }
-
-                                val borderStrokePx = 2.dp.toPx()
-                                val halfStroke = borderStrokePx / 2f
-                                val rOuter = (12.dp.toPx() - halfStroke).coerceAtLeast(0f)
-                                val borderLeft = (leftPx + halfStroke).coerceIn(0f, size.width)
-                                val borderTop = (topPx + halfStroke).coerceIn(0f, size.height)
-                                val borderRight = (leftPx + keptW - halfStroke).coerceAtLeast(borderLeft + 1f)
-                                val borderBottom = (topPx + keptH - halfStroke).coerceAtLeast(borderTop + 1f)
-                                val tl = if (isPreviewBypassed || (safeTopPx == 0 && safeLeftPx == 0)) CornerRadius(rOuter) else CornerRadius.Zero
-                                val tr = if (isPreviewBypassed || (safeTopPx == 0 && trimR == 0)) CornerRadius(rOuter) else CornerRadius.Zero
-                                val br = if (isPreviewBypassed || (trimB == 0 && trimR == 0)) CornerRadius(rOuter) else CornerRadius.Zero
-                                val bl = if (isPreviewBypassed || (trimB == 0 && safeLeftPx == 0)) CornerRadius(rOuter) else CornerRadius.Zero
-                                val borderPath = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            left = borderLeft,
-                                            top = borderTop,
-                                            right = borderRight,
-                                            bottom = borderBottom,
-                                            topLeftCornerRadius = tl,
-                                            topRightCornerRadius = tr,
-                                            bottomRightCornerRadius = br,
-                                            bottomLeftCornerRadius = bl
-                                        )
-                                    )
-                                }
-                                drawPath(
-                                    path = borderPath,
-                                    color = accentColor,
-                                    style = Stroke(width = borderStrokePx)
-                                )
-
-                                val wm = watermarkPreview
-                                if (hasWatermark && wm != null) {
-                                    val wmScale = min(
-                                        (actualKeptW * 0.30f) / wm.width.toFloat().coerceAtLeast(1f),
-                                        (actualKeptH * 0.30f) / wm.height.toFloat().coerceAtLeast(1f)
-                                    ).coerceAtMost(1f)
-                                    val scaledWmW = (wm.width * wmScale).coerceAtLeast(1f)
-                                    val scaledWmH = (wm.height * wmScale).coerceAtLeast(1f)
-                                    val margin = 24f
-                                    val maxPosX = (actualKeptW - scaledWmW).coerceAtLeast(0f)
-                                    val maxPosY = (actualKeptH - scaledWmH).coerceAtLeast(0f)
-                                    val customX = (watermarkXInput.toIntOrNull() ?: 24).coerceAtLeast(0).toFloat()
-                                    val customY = (watermarkYInput.toIntOrNull() ?: 24).coerceAtLeast(0).toFloat()
-
-                                    val (relX, relY) = when (watermarkPosition) {
-                                        "top-left" -> min(margin, maxPosX) to min(margin, maxPosY)
-                                        "top-right" -> (actualKeptW - scaledWmW - margin).coerceAtLeast(0f) to min(margin, maxPosY)
-                                        "center" -> ((actualKeptW - scaledWmW) / 2f).coerceAtLeast(0f) to ((actualKeptH - scaledWmH) / 2f).coerceAtLeast(0f)
-                                        "bottom-left" -> min(margin, maxPosX) to (actualKeptH - scaledWmH - margin).coerceAtLeast(0f)
-                                        "custom" -> customX.coerceIn(0f, maxPosX) to customY.coerceIn(0f, maxPosY)
-                                        else -> (actualKeptW - scaledWmW - margin).coerceAtLeast(0f) to (actualKeptH - scaledWmH - margin).coerceAtLeast(0f)
-                                    }
-
-                                    val canvasScaleX = keptW / actualKeptW.toFloat()
-                                    val canvasScaleY = keptH / actualKeptH.toFloat()
-                                    drawImage(
-                                        image = wm,
-                                        dstOffset = IntOffset(
-                                            (leftPx + relX * canvasScaleX).toInt(),
-                                            (topPx + relY * canvasScaleY).toInt()
-                                        ),
-                                        dstSize = IntSize(
-                                            (scaledWmW * canvasScaleX).toInt().coerceAtLeast(1),
-                                            (scaledWmH * canvasScaleY).toInt().coerceAtLeast(1)
-                                        )
-                                    )
-                                }
-                            }
-                        }
+                                .clickable { showEnlargedPreview = true }
+                        )
                     }
                 }
             }
@@ -1283,6 +1176,262 @@ fun ScreenshotCropperScreen() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showEnlargedPreview) {
+        Dialog(
+            onDismissRequest = { showEnlargedPreview = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { showEnlargedPreview = false },
+                contentAlignment = Alignment.Center
+            ) {
+                val maxW = maxWidth * 0.80f
+                val maxH = (maxHeight * 0.80f).coerceAtMost((maxHeight - 72.dp).coerceAtLeast(160.dp))
+                val aspect = (previewW.toFloat() / previewH.toFloat()).coerceIn(0.25f, 3.5f)
+                val fitW: Dp
+                val fitH: Dp
+                if (maxW / aspect <= maxH) {
+                    fitW = maxW
+                    fitH = maxW / aspect
+                } else {
+                    fitH = maxH
+                    fitW = maxH * aspect
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)),
+                        shadowElevation = 16.dp,
+                        modifier = Modifier
+                            .size(fitW, fitH)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {}
+                    ) {
+                        PreviewCanvasBox(
+                            previewBitmap = previewBitmap,
+                            previewW = previewW,
+                            previewH = previewH,
+                            safeTopPx = safeTopPx,
+                            safeLeftPx = safeLeftPx,
+                            trimR = trimR,
+                            trimB = trimB,
+                            actualKeptW = actualKeptW,
+                            actualKeptH = actualKeptH,
+                            isPreviewBypassed = isPreviewBypassed,
+                            hasWatermark = hasWatermark,
+                            watermarkPreview = watermarkPreview,
+                            watermarkPosition = watermarkPosition,
+                            watermarkXInput = watermarkXInput,
+                            watermarkYInput = watermarkYInput,
+                            cornerRadius = 16.dp,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Surface(
+                        onClick = { showEnlargedPreview = false },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .semantics { contentDescription = "Close enlarged preview" }
+                        ) {
+                            Canvas(modifier = Modifier.size(14.dp)) {
+                                val stroke = 2.dp.toPx()
+                                drawLine(
+                                    color = onSurfaceColor,
+                                    start = Offset.Zero,
+                                    end = Offset(size.width, size.height),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = onSurfaceColor,
+                                    start = Offset(size.width, 0f),
+                                    end = Offset(0f, size.height),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewCanvasBox(
+    previewBitmap: ImageBitmap?,
+    previewW: Int,
+    previewH: Int,
+    safeTopPx: Int,
+    safeLeftPx: Int,
+    trimR: Int,
+    trimB: Int,
+    actualKeptW: Int,
+    actualKeptH: Int,
+    isPreviewBypassed: Boolean,
+    hasWatermark: Boolean,
+    watermarkPreview: ImageBitmap?,
+    watermarkPosition: String,
+    watermarkXInput: String,
+    watermarkYInput: String,
+    cornerRadius: Dp = 12.dp,
+    modifier: Modifier = Modifier
+) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        if (previewBitmap != null) {
+            Image(
+                bitmap = previewBitmap,
+                contentDescription = "Live screenshot preview",
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "09:41",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${previewW}×${previewH} Homescreen",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                        .align(Alignment.CenterHorizontally)
+                )
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val topPx = (safeTopPx.toFloat() / previewH) * size.height
+            val leftPx = (safeLeftPx.toFloat() / previewW) * size.width
+            val keptW = (actualKeptW.toFloat() / previewW) * size.width
+            val keptH = (actualKeptH.toFloat() / previewH) * size.height
+            val shade = Color(0x88000000)
+
+            if (!isPreviewBypassed) {
+                if (topPx > 0f) {
+                    drawRect(shade, Offset.Zero, Size(size.width, min(topPx, size.height)))
+                }
+                if (topPx + keptH < size.height) {
+                    drawRect(shade, Offset(0f, topPx + keptH), Size(size.width, size.height - (topPx + keptH)))
+                }
+                if (leftPx > 0f) {
+                    drawRect(shade, Offset(0f, topPx), Size(min(leftPx, size.width), keptH))
+                }
+                if (leftPx + keptW < size.width) {
+                    drawRect(shade, Offset(leftPx + keptW, topPx), Size(size.width - (leftPx + keptW), keptH))
+                }
+            }
+
+            val borderStrokePx = 2.dp.toPx()
+            val halfStroke = borderStrokePx / 2f
+            val rOuter = (cornerRadius.toPx() - halfStroke).coerceAtLeast(0f)
+            val borderLeft = (leftPx + halfStroke).coerceIn(0f, size.width)
+            val borderTop = (topPx + halfStroke).coerceIn(0f, size.height)
+            val borderRight = (leftPx + keptW - halfStroke).coerceAtLeast(borderLeft + 1f)
+            val borderBottom = (topPx + keptH - halfStroke).coerceAtLeast(borderTop + 1f)
+            val tl = if (isPreviewBypassed || (safeTopPx == 0 && safeLeftPx == 0)) CornerRadius(rOuter) else CornerRadius.Zero
+            val tr = if (isPreviewBypassed || (safeTopPx == 0 && trimR == 0)) CornerRadius(rOuter) else CornerRadius.Zero
+            val br = if (isPreviewBypassed || (trimB == 0 && trimR == 0)) CornerRadius(rOuter) else CornerRadius.Zero
+            val bl = if (isPreviewBypassed || (trimB == 0 && safeLeftPx == 0)) CornerRadius(rOuter) else CornerRadius.Zero
+            val borderPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = borderLeft,
+                        top = borderTop,
+                        right = borderRight,
+                        bottom = borderBottom,
+                        topLeftCornerRadius = tl,
+                        topRightCornerRadius = tr,
+                        bottomRightCornerRadius = br,
+                        bottomLeftCornerRadius = bl
+                    )
+                )
+            }
+            drawPath(
+                path = borderPath,
+                color = accentColor,
+                style = Stroke(width = borderStrokePx)
+            )
+
+            val wm = watermarkPreview
+            if (hasWatermark && wm != null) {
+                val wmScale = min(
+                    (actualKeptW * 0.30f) / wm.width.toFloat().coerceAtLeast(1f),
+                    (actualKeptH * 0.30f) / wm.height.toFloat().coerceAtLeast(1f)
+                ).coerceAtMost(1f)
+                val scaledWmW = (wm.width * wmScale).coerceAtLeast(1f)
+                val scaledWmH = (wm.height * wmScale).coerceAtLeast(1f)
+                val margin = 24f
+                val maxPosX = (actualKeptW - scaledWmW).coerceAtLeast(0f)
+                val maxPosY = (actualKeptH - scaledWmH).coerceAtLeast(0f)
+                val customX = (watermarkXInput.toIntOrNull() ?: 24).coerceAtLeast(0).toFloat()
+                val customY = (watermarkYInput.toIntOrNull() ?: 24).coerceAtLeast(0).toFloat()
+
+                val (relX, relY) = when (watermarkPosition) {
+                    "top-left" -> min(margin, maxPosX) to min(margin, maxPosY)
+                    "top-right" -> (actualKeptW - scaledWmW - margin).coerceAtLeast(0f) to min(margin, maxPosY)
+                    "center" -> ((actualKeptW - scaledWmW) / 2f).coerceAtLeast(0f) to ((actualKeptH - scaledWmH) / 2f).coerceAtLeast(0f)
+                    "bottom-left" -> min(margin, maxPosX) to (actualKeptH - scaledWmH - margin).coerceAtLeast(0f)
+                    "custom" -> customX.coerceIn(0f, maxPosX) to customY.coerceIn(0f, maxPosY)
+                    else -> (actualKeptW - scaledWmW - margin).coerceAtLeast(0f) to (actualKeptH - scaledWmH - margin).coerceAtLeast(0f)
+                }
+
+                val canvasScaleX = keptW / actualKeptW.toFloat()
+                val canvasScaleY = keptH / actualKeptH.toFloat()
+                drawImage(
+                    image = wm,
+                    dstOffset = IntOffset(
+                        (leftPx + relX * canvasScaleX).toInt(),
+                        (topPx + relY * canvasScaleY).toInt()
+                    ),
+                    dstSize = IntSize(
+                        (scaledWmW * canvasScaleX).toInt().coerceAtLeast(1),
+                        (scaledWmH * canvasScaleY).toInt().coerceAtLeast(1)
+                    )
+                )
             }
         }
     }
