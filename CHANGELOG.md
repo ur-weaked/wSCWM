@@ -3,7 +3,7 @@
 > **Status: Beta (Work in Progress)**  
 > Screenshot CWM is currently in beta. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
-## beta 3.4 (Build 4) — *Work in Progress*
+## beta 4.0 — *Work in Progress*
 **Fixed**
 - Fixed a MediaStore sorting bug where taking screenshots back-to-back stalled for ~25–30 seconds or processed an older screenshot instead of the newest one.
 - Switched detection to finished-save timestamps so long scrolling screenshots (30–60+ seconds) still process right after saving.
