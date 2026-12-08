@@ -1147,7 +1147,7 @@ fun ScreenshotCropperScreen() {
                     if (infoSection == "info") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "beta 3.4 • weaked",
+                                text = "beta 4.0 • weaked",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
