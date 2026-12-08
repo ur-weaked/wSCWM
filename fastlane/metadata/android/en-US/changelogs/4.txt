@@ -1,4 +1,4 @@
-beta 3.4 (Beta / Work in Progress)
+beta 4.0 (Beta / Work in Progress)
 
 Fixed
 - Fixed back-to-back screenshots stalling ~25-30s or processing an older image instead of the newest one.
