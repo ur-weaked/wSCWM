@@ -3,3 +3,5 @@
 Changed & Improved
 - Styled the Watermark Position dropdown with translucent glass, rounded corners, an emerald accent border, and an active row highlight for a cleaner dark-mode look.
 - Added a "Clear Watermark?" confirmation dialog before deleting the saved Watermark PNG to prevent accidental clears.
+- Tap the Live Preview to open an enlarged 80% viewport pop-up for clear crop and watermark inspection.
+- Close it with s centered X button, tapping outside, or the Back button/gesture.
