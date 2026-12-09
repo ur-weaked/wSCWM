@@ -1,7 +1,7 @@
 # Changelog
 
 > **Status: (Work in Progress)**  
-> Screenshot CWM is currently is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
+> Screenshot CWM is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
 ## 4.0.1 (work in progress)
 **Changed**
@@ -11,7 +11,7 @@
 - A **"Clear Watermark?"** confirmation dialog before deleting your saved watermark PNG so it isn't cleared by accident.
 - Tap the Live Preview image to view an expanded preview pop-up. 
 
-## beta 4.0 — *Work in Progress*
+## beta 4.0
 **Fixed**
 - Fixed a MediaStore sorting bug where taking screenshots back-to-back stalled for ~25–30 seconds or processed an older screenshot instead of the newest one.
 - Switched detection to finished-save timestamps so long scrolling screenshots (30–60+ seconds) still process right after saving.
