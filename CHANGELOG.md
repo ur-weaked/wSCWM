@@ -9,9 +9,9 @@
 
 **Added**
 - A **"Clear Watermark?"** confirmation dialog before deleting your saved watermark PNG so it isn't cleared by accident.
-- Tap the Live Preview image to view an expanded preview pop-up. 
+- Tap the Live Preview image to view an expanded preview pop-up.
 
-## beta 4.0
+## beta 4.0 — *Work in Progress*
 **Fixed**
 - Fixed a MediaStore sorting bug where taking screenshots back-to-back stalled for ~25–30 seconds or processed an older screenshot instead of the newest one.
 - Switched detection to finished-save timestamps so long scrolling screenshots (30–60+ seconds) still process right after saving.
