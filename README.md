@@ -1,4 +1,4 @@
-<center><img src="fastlane/metadata/android/en-US/images/icon.png" width="84" alt="Screenshot CWM app icon" /></center>
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="84" alt="Screenshot CWM app icon" />
 
 # Screenshot CWM
 
