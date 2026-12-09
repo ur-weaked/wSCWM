@@ -240,6 +240,7 @@ fun ScreenshotCropperScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     val (detectedScreenW, detectedScreenH) = remember { getDeviceScreenDimensions(context) }
+    val appVersionName = remember { getAppVersionName(context) }
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var infoSection by remember { mutableStateOf("info") }
@@ -1064,7 +1065,7 @@ fun ScreenshotCropperScreen() {
                     if (infoSection == "info") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "4.0.1 • weaked",
+                                text = "${appVersionName} • weaked",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1514,4 +1515,21 @@ private fun checkPermissions(context: Context): Boolean {
     }
 
     return readPermission && notificationPermission
+}
+
+private fun getAppVersionName(context: Context): String {
+    return try {
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        packageInfo.versionName ?: "1.0"
+    } catch (_: Exception) {
+        "1.0"
+    }
 }
