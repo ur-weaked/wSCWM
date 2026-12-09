@@ -26,6 +26,7 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,7 +87,13 @@ class ScreenshotWatcherService : Service() {
             observerWorkerStarted = true
             serviceScope.launch {
                 for (signal in scanSignals) {
-                    handleMediaStoreChange()
+                    try {
+                        handleMediaStoreChange()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep watcher loop alive if a transient SAF or MediaStore error occurs
+                    }
                 }
             }
         }
@@ -160,8 +167,7 @@ class ScreenshotWatcherService : Service() {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
-            MediaStore.Images.Media.DATE_MODIFIED,
-            MediaStore.Images.Media.DATE_ADDED
+            MediaStore.Images.Media.DATE_MODIFIED
         )
 
         val selectionClause = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

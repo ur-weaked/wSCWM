@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -302,6 +304,17 @@ fun ScreenshotCropperScreen() {
     val isServiceRunning by ScreenshotWatcherService.isRunning.collectAsState()
     var playDingOnCopy by remember { mutableStateOf(prefs.getBoolean("play_ding_on_copy", false)) }
     var hasPermissions by remember { mutableStateOf(checkPermissions(context)) }
+    val activityLifecycle = (context as? ComponentActivity)?.lifecycle
+    DisposableEffect(activityLifecycle) {
+        if (activityLifecycle == null) return@DisposableEffect onDispose {}
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPermissions = checkPermissions(context)
+            }
+        }
+        activityLifecycle.addObserver(lifecycleObserver)
+        onDispose { activityLifecycle.removeObserver(lifecycleObserver) }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()

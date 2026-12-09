@@ -91,6 +91,14 @@ object ImageProcessor {
             val canvas = Canvas(outputBitmap!!)
             canvas.drawBitmap(cropped!!, 0f, 0f, null)
 
+            // Release source & cropped bitmaps immediately before watermark/compression
+            if (cropped !== original) {
+                cropped?.recycle()
+            }
+            cropped = null
+            original?.recycle()
+            original = null
+
             // Watermark application (skipped cleanly if no watermark file exists)
             if (watermarkFile != null && watermarkFile.exists()) {
                 watermark = BitmapFactory.decodeFile(watermarkFile.absolutePath)
