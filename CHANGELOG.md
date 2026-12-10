@@ -3,9 +3,12 @@
 > **Status: (Work in Progress)**  
 > Screenshot CWM is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
-## 4.0.2 (work in progress)
-**Changed**
-- Simplified and modularized the Android Kotlin codebase into focused modules (`Theme.kt`, `PreviewAndDialogs.kt`, `ImageProcessor.kt`), consolidating duplicated crop/watermark logic and stripping comments for the public release.
+## 4.1.0 (work in progress)
+**Added & Changed**
+- Added collapsible **Advanced Options** containing circular checkboxes for **Remove Watermark Margin** (flush corner presets) and **Play a sound after image is copied** (enabled by default), plus an expandable **Set Custom Screen Size** section.
+- Renamed **Start Background Monitor** to **Start Auto-Edit** and added tap-to-open and a **Stop** button to the ongoing notification.
+- Unified section action buttons to **Save** (including adding a **Save** button to Watermark) and streamlined the in-app instructions and README.
+- Simplified and modularized the Android Kotlin codebase into focused modules (`Theme.kt`, `PreviewAndDialogs.kt`, `ImageProcessor.kt`), consolidating shared logic and stripping comments for the public release.
 
 ## 4.0.1 (work in progress)
 **Changed**

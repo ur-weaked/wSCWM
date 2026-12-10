@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -117,9 +118,10 @@ fun ScreenshotCropperScreen() {
     var showEnlargedPreview by remember { mutableStateOf(false) }
 
     var expandFolder by remember { mutableStateOf(false) }
-    var expandScreen by remember { mutableStateOf(false) }
     var expandTrim by remember { mutableStateOf(true) }
     var expandWatermark by remember { mutableStateOf(false) }
+    var expandAdvanced by remember { mutableStateOf(false) }
+    var expandCustomScreen by remember { mutableStateOf(false) }
     var wmDropdownExpanded by remember { mutableStateOf(false) }
 
     var folderUriStr by remember { mutableStateOf(prefs.getString("tree_uri", null)) }
@@ -143,14 +145,18 @@ fun ScreenshotCropperScreen() {
     var hasWatermark by remember { mutableStateOf(watermarkFile.exists()) }
     var watermarkName by remember { mutableStateOf(prefs.getString("watermark_name", "watermark.png")) }
     var watermarkPreview by remember { mutableStateOf(loadBitmap(watermarkFile)) }
-    var watermarkPosition by remember {
+    var savedWmPosition by remember {
         mutableStateOf(prefs.getString("wm_position", "bottom-right") ?: "bottom-right")
     }
-    var watermarkXInput by remember { mutableStateOf(prefs.getInt("wm_x", 24).toString()) }
-    var watermarkYInput by remember { mutableStateOf(prefs.getInt("wm_y", 24).toString()) }
+    var savedWmX by remember { mutableStateOf(prefs.getInt("wm_x", 24).coerceAtLeast(0)) }
+    var savedWmY by remember { mutableStateOf(prefs.getInt("wm_y", 24).coerceAtLeast(0)) }
+    var watermarkPosition by remember { mutableStateOf(savedWmPosition) }
+    var watermarkXInput by remember { mutableStateOf(savedWmX.toString()) }
+    var watermarkYInput by remember { mutableStateOf(savedWmY.toString()) }
 
     val isServiceRunning by ScreenshotWatcherService.isRunning.collectAsState()
-    var playDingOnCopy by remember { mutableStateOf(prefs.getBoolean("play_ding_on_copy", false)) }
+    var removeWatermarkMargin by remember { mutableStateOf(prefs.getBoolean("remove_wm_margin", false)) }
+    var playDingOnCopy by remember { mutableStateOf(prefs.getBoolean("play_ding_on_copy", true)) }
     var hasPermissions by remember { mutableStateOf(checkPermissions(context)) }
     val activityLifecycle = (context as? ComponentActivity)?.lifecycle
     DisposableEffect(activityLifecycle) {
@@ -240,6 +246,7 @@ fun ScreenshotCropperScreen() {
         "custom" to "Custom X/Y"
     )
     val selectedPositionLabel = positions.firstOrNull { it.first == watermarkPosition }?.second ?: "Bottom Right"
+    val savedPositionLabel = positions.firstOrNull { it.first == savedWmPosition }?.second ?: "Bottom Right"
 
     val isEditingLandscape = editingOrientation == "landscape"
     val activeInputs = if (isEditingLandscape) landscapeInputs else portraitInputs
@@ -265,8 +272,8 @@ fun ScreenshotCropperScreen() {
         landscape = previewLandscapeTrim
     )
     val activePreviewTrim = if (previewW > previewH) previewLandscapeTrim else previewPortraitTrim
-    val watermarkX = watermarkXInput.toIntOrNull()?.coerceAtLeast(0) ?: 24
-    val watermarkY = watermarkYInput.toIntOrNull()?.coerceAtLeast(0) ?: 24
+    val watermarkX = watermarkXInput.toIntOrNull()?.coerceAtLeast(0) ?: savedWmX
+    val watermarkY = watermarkYInput.toIntOrNull()?.coerceAtLeast(0) ?: savedWmY
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -356,6 +363,7 @@ fun ScreenshotCropperScreen() {
                             watermarkPosition = watermarkPosition,
                             watermarkX = watermarkX,
                             watermarkY = watermarkY,
+                            removeWatermarkMargin = removeWatermarkMargin,
                             cornerRadius = 12.dp,
                             modifier = Modifier
                                 .aspectRatio(aspect.coerceIn(0.3f, 3.0f))
@@ -387,77 +395,6 @@ fun ScreenshotCropperScreen() {
                     TextButton(onClick = { folderPicker.launch(null) }) {
                         Text("Folder Only")
                     }
-                }
-            }
-
-            val isAutoScreen = savedRefW == detectedScreenW && savedRefH == detectedScreenH
-            val screenSummary = "${savedRefW} × ${savedRefH} px (${if (isAutoScreen) "Auto" else "Custom"})"
-            CollapsibleGlassCard(
-                title = "Device Screen Size",
-                summary = screenSummary,
-                expanded = expandScreen,
-                onToggle = { expandScreen = !expandScreen }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Captures smaller than this skip cropping; fullscreen & long captures crop.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = {
-                        refWInput = detectedScreenW.toString()
-                        refHInput = detectedScreenH.toString()
-                        savedRefW = detectedScreenW
-                        savedRefH = detectedScreenH
-                        prefs.edit()
-                            .putInt("ref_screen_w", detectedScreenW)
-                            .putInt("ref_screen_h", detectedScreenH)
-                            .apply()
-                        Toast.makeText(context, "Reset to detected size", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Text("Auto (${detectedScreenW}×${detectedScreenH})")
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberTextField(
-                        value = refWInput,
-                        onValueChange = { refWInput = it },
-                        label = "Width (px)",
-                        modifier = Modifier.weight(1f)
-                    )
-                    NumberTextField(
-                        value = refHInput,
-                        onValueChange = { refHInput = it },
-                        label = "Height (px)",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
-                        val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
-                        if (rwVal == null || rhVal == null) {
-                            Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
-                        } else {
-                            savedRefW = rwVal
-                            savedRefH = rhVal
-                            prefs.edit()
-                                .putInt("ref_screen_w", rwVal)
-                                .putInt("ref_screen_h", rhVal)
-                                .apply()
-                            Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text("Save Size")
                 }
             }
 
@@ -527,12 +464,12 @@ fun ScreenshotCropperScreen() {
                     },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Save Trim")
+                    Text("Save")
                 }
             }
 
             val watermarkSummary = if (hasWatermark) {
-                "${watermarkName ?: "watermark.png"} · ${selectedPositionLabel}"
+                "${watermarkName ?: "watermark.png"} · ${savedPositionLabel}"
             } else {
                 "None (crops only)"
             }
@@ -638,7 +575,6 @@ fun ScreenshotCropperScreen() {
                                     ),
                                 onClick = {
                                     watermarkPosition = id
-                                    prefs.edit().putString("wm_position", id).apply()
                                     wmDropdownExpanded = false
                                 }
                             )
@@ -650,61 +586,175 @@ fun ScreenshotCropperScreen() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberTextField(
                             value = watermarkXInput,
-                            onValueChange = {
-                                watermarkXInput = it
-                                it.toIntOrNull()?.let { x ->
-                                    if (x >= 0) prefs.edit().putInt("wm_x", x).apply()
-                                }
-                            },
+                            onValueChange = { watermarkXInput = it },
                             label = "Watermark X",
                             modifier = Modifier.weight(1f)
                         )
                         NumberTextField(
                             value = watermarkYInput,
-                            onValueChange = {
-                                watermarkYInput = it
-                                it.toIntOrNull()?.let { y ->
-                                    if (y >= 0) prefs.edit().putInt("wm_y", y).apply()
-                                }
-                            },
+                            onValueChange = { watermarkYInput = it },
                             label = "Watermark Y",
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
+
+                Button(
+                    onClick = {
+                        if (watermarkPosition == "custom") {
+                            val xVal = watermarkXInput.toIntOrNull()?.takeIf { it >= 0 }
+                            val yVal = watermarkYInput.toIntOrNull()?.takeIf { it >= 0 }
+                            if (xVal == null || yVal == null) {
+                                Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            savedWmX = xVal
+                            savedWmY = yVal
+                            savedWmPosition = watermarkPosition
+                            prefs.edit()
+                                .putString("wm_position", watermarkPosition)
+                                .putInt("wm_x", xVal)
+                                .putInt("wm_y", yVal)
+                                .apply()
+                        } else {
+                            savedWmPosition = watermarkPosition
+                            prefs.edit().putString("wm_position", watermarkPosition).apply()
+                        }
+                        Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Save")
+                }
             }
 
-            GlassCard {
+            val isAutoScreen = savedRefW == detectedScreenW && savedRefH == detectedScreenH
+            val screenSummary = "${savedRefW} × ${savedRefH} px (${if (isAutoScreen) "Auto" else "Custom"})"
+            val advancedSummary = buildString {
+                if (removeWatermarkMargin) append("No corner margin · ")
+                append(if (playDingOnCopy) "Sound On" else "Sound Off")
+                append(" · Screen ")
+                append(if (isAutoScreen) "Auto" else "Custom")
+            }
+
+            CollapsibleGlassCard(
+                title = "Advanced Options",
+                summary = advancedSummary,
+                expanded = expandAdvanced,
+                onToggle = { expandAdvanced = !expandAdvanced }
+            ) {
+                CircularToggleRow(
+                    title = "Remove Watermark Margin",
+                    subtitle = "Places corner watermarks flush against the edge",
+                    checked = removeWatermarkMargin,
+                    onCheckedChange = { next ->
+                        removeWatermarkMargin = next
+                        prefs.edit().putBoolean("remove_wm_margin", next).apply()
+                    }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                CircularToggleRow(
+                    title = "Play a sound after image is copied",
+                    checked = playDingOnCopy,
+                    onCheckedChange = { next ->
+                        playDingOnCopy = next
+                        prefs.edit().putBoolean("play_ding_on_copy", next).apply()
+                    }
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            val next = !playDingOnCopy
-                            playDingOnCopy = next
-                            prefs.edit().putBoolean("play_ding_on_copy", next).apply()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .clickable { expandCustomScreen = !expandCustomScreen }
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Play a sound after image is copied",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Checkbox(
-                        checked = playDingOnCopy,
-                        onCheckedChange = { next ->
-                            playDingOnCopy = next
-                            prefs.edit().putBoolean("play_ding_on_copy", next).apply()
-                        },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = AppGreen,
-                            checkmarkColor = Color.White,
-                            uncheckedColor = MaterialTheme.colorScheme.outline
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Set Custom Screen Size",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
                         )
-                    )
+                        if (!expandCustomScreen) {
+                            Text(
+                                text = screenSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    ExpandChevron(expanded = expandCustomScreen)
+                }
+
+                AnimatedVisibility(visible = expandCustomScreen) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Captures smaller than this skip cropping; fullscreen & long captures crop.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                refWInput = detectedScreenW.toString()
+                                refHInput = detectedScreenH.toString()
+                                savedRefW = detectedScreenW
+                                savedRefH = detectedScreenH
+                                prefs.edit()
+                                    .putInt("ref_screen_w", detectedScreenW)
+                                    .putInt("ref_screen_h", detectedScreenH)
+                                    .apply()
+                                Toast.makeText(context, "Reset to detected size", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text("Auto (${detectedScreenW}×${detectedScreenH})")
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberTextField(
+                                value = refWInput,
+                                onValueChange = { refWInput = it },
+                                label = "Width (px)",
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumberTextField(
+                                value = refHInput,
+                                onValueChange = { refHInput = it },
+                                label = "Height (px)",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
+                                val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
+                                if (rwVal == null || rhVal == null) {
+                                    Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    savedRefW = rwVal
+                                    savedRefH = rhVal
+                                    prefs.edit()
+                                        .putInt("ref_screen_w", rwVal)
+                                        .putInt("ref_screen_h", rhVal)
+                                        .apply()
+                                    Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text("Save")
+                        }
+                    }
                 }
             }
         }
@@ -774,7 +824,7 @@ fun ScreenshotCropperScreen() {
                 } else if (!hasProcessingSetup) {
                     Toast.makeText(
                         context,
-                        "Set at least one trim value (and Save Trim) or add a watermark first",
+                        "Set at least one trim value (and tap Save) or add a watermark first",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
@@ -805,7 +855,7 @@ fun ScreenshotCropperScreen() {
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Text(
-                    text = if (isServiceRunning) "Background Monitor Active" else "Start Background Monitor",
+                    text = if (isServiceRunning) "Auto-Edit Active" else "Start Auto-Edit",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isServiceRunning) {
@@ -856,6 +906,7 @@ fun ScreenshotCropperScreen() {
             watermarkPosition = watermarkPosition,
             watermarkX = watermarkX,
             watermarkY = watermarkY,
+            removeWatermarkMargin = removeWatermarkMargin,
             onDismiss = { showEnlargedPreview = false }
         )
     }

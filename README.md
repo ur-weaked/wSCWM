@@ -2,7 +2,7 @@
 
 # Screenshot CWM
 
-**4.0.2 • weaked**  
+**4.1.0 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
@@ -40,25 +40,36 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
 - **Instant back-to-back captures:** Each new screenshot is processed right away as soon as it finishes saving (if multiple finish in the same instant, only the newest one is processed).
 - **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark and copying it.
-- **Optional PNG watermark:** Place any transparent PNG logo in a corner, in the center, or at your own custom X/Y position.
-- **Ready to paste + optional chime:** Copies the finished screenshot straight to your clipboard and can play a short chime when ready.
+- **Optional PNG watermark:** Place any transparent PNG logo in a corner (with or without an edge margin), in the center, or at your own custom X/Y position.
+- **Ready to paste + confirmation sound:** Copies the finished screenshot straight to your clipboard and plays a short sound by default when ready.
+- **Easy notification controls:** Tap the active notification anytime to jump back into the app, or tap **Stop** right from the notification shade when you're done.
 - **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
 
 ## How to Use
-1. Open the app and grant **Storage** and **Notifications** permissions when asked.
-2. Open **Screenshot Folder**, pick a fullscreen screenshot for the live preview, and allow access to your Screenshots folder.
-3. Check **Device Screen Size** (auto-detected, or type your own). Screenshots smaller than this skip cropping; fullscreen and long screenshots get cropped.
-4. Enter how many pixels to trim from each side for portrait and landscape screenshots, then tap **Save Trim**.
-5. *(Optional)* Open **Watermark** to pick a PNG image and choose where to place it.
-6. Tap **Start Background Monitor** at the bottom.
+1. **Allow permissions**  
+   Grant **Notifications** and **Storage** permissions so the app can run and save screenshots.
+2. **Select screenshot & folder**  
+   Open **Screenshot Folder**, pick a fullscreen screenshot for the top live preview, and connect your Screenshots folder.
+3. **Set crop settings**  
+   Open **Crop Trim (4 Edges)**, set how much you want to trim from each side for Portrait and Landscape screenshots, then tap **Save**.
+4. **Add a watermark**  
+   You may add a watermark by opening **Watermark (.PNG)**, picking a PNG watermark, choosing its position, and tapping **Save**.
 
-**Tip:** For best reliability in the background, set this app’s battery usage to **Unrestricted** in your phone's Android Settings.
+Tap **Start Auto-Edit** at the bottom when you're ready.
+
+> **Tip:** Set **App Battery Usage** to **Unrestricted** in Android Settings so Auto-Edit stays active.
+
+## Advanced Options
+Open **Advanced Options** for extra customization:
+- **Remove Watermark Margin:** Places corner preset watermarks flush against the cropped edge (works on both standard and long scrolling screenshots).
+- **Play a sound after image is copied:** Enabled by default to chime after copying; automatically stays silent when your phone is on Silent or Vibrate.
+- **Set Custom Screen Size:** Your phone's resolution is auto-detected by default so captures smaller than your screen skip cropping while fullscreen and long scrolling captures get cropped. Expand this section only if you want to set a custom width and height manually.
 
 ## Permissions & Privacy
 | Permission | Why it is needed |
 | --- | --- |
 | **Photos & Media (Storage)** | Notices when a new screenshot finishes saving so it can be processed |
-| **Notifications** | Keeps the background monitor active and shows when it is running |
+| **Notifications** | Keeps Auto-Edit active and gives you a quick **Stop** button and tap-to-open shortcut |
 | **Screenshots Folder Access** | Saves the cropped/watermarked image back into the folder you choose |
 | **Internet** | **Not used** — this app has no internet permission and never goes online |
 
