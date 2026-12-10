@@ -1,6 +1,7 @@
 package com.wscwm
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -187,19 +188,19 @@ fun ScreenshotCropperScreen() {
     }
 
     val previewPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
         uri?.let {
             try {
-                context.contentResolver.openInputStream(it)?.use { input ->
-                    FileOutputStream(previewFile).use { output -> input.copyTo(output) }
+                val bmp = importPickedImage(context, it, previewFile)
+                if (bmp == null) {
+                    Toast.makeText(context, "Selected file is not a valid image", Toast.LENGTH_SHORT).show()
+                    return@let
                 }
-                val bmp = loadBitmap(previewFile)
                 previewBitmap = bmp
-                previewSize = bmp?.let { img -> img.width to img.height }
-                if (bmp != null) {
-                    editingOrientation = if (bmp.width > bmp.height) "landscape" else "portrait"
-                }
+                previewSize = bmp.width to bmp.height
+                editingOrientation = if (bmp.width > bmp.height) "landscape" else "portrait"
                 Toast.makeText(context, "Preview loaded; now tap Use this folder", Toast.LENGTH_SHORT).show()
                 folderPicker.launch(deriveFolderInitialUri(context, it))
             } catch (_: Exception) {
@@ -209,18 +210,21 @@ fun ScreenshotCropperScreen() {
     }
 
     val watermarkPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
         uri?.let {
             try {
-                context.contentResolver.openInputStream(it)?.use { input ->
-                    FileOutputStream(watermarkFile).use { output -> input.copyTo(output) }
+                val bmp = importPickedImage(context, it, watermarkFile)
+                if (bmp == null) {
+                    Toast.makeText(context, "Selected file is not a valid image", Toast.LENGTH_SHORT).show()
+                    return@let
                 }
                 val resolvedName = resolveDisplayName(context, it) ?: "watermark.png"
                 prefs.edit().putString("watermark_name", resolvedName).apply()
                 watermarkName = resolvedName
                 hasWatermark = true
-                watermarkPreview = loadBitmap(watermarkFile)
+                watermarkPreview = bmp
                 Toast.makeText(context, "Watermark saved: ${resolvedName}", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
                 Toast.makeText(context, "Failed to load watermark", Toast.LENGTH_SHORT).show()
@@ -389,7 +393,7 @@ fun ScreenshotCropperScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { previewPicker.launch(arrayOf("image/*")) }) {
+                    Button(onClick = { previewPicker.launch(createImagePickerIntent("Select Screenshot")) }) {
                         Text("Select Screenshot & Folder")
                     }
                     TextButton(onClick = { folderPicker.launch(null) }) {
@@ -510,7 +514,7 @@ fun ScreenshotCropperScreen() {
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { watermarkPicker.launch(arrayOf("image/png")) }) {
+                    Button(onClick = { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) }) {
                         Text("Select PNG Image")
                     }
                     if (hasWatermark) {
@@ -976,6 +980,32 @@ private fun deriveFolderInitialUri(context: Context, fileUri: Uri): Uri? {
     } catch (_: Exception) {
         null
     }
+}
+
+private fun createImagePickerIntent(title: String): Intent {
+    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+        type = "image/*"
+        addCategory(Intent.CATEGORY_OPENABLE)
+    }
+    return Intent.createChooser(intent, title)
+}
+
+private fun importPickedImage(context: Context, uri: Uri, destFile: File): ImageBitmap? {
+    val tempFile = File(context.cacheDir, "pick_${destFile.name}")
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        FileOutputStream(tempFile).use { output -> input.copyTo(output) }
+    } ?: return null
+    val bmp = loadBitmap(tempFile)
+    if (bmp == null) {
+        tempFile.delete()
+        return null
+    }
+    if (destFile.exists()) destFile.delete()
+    if (!tempFile.renameTo(destFile)) {
+        tempFile.copyTo(destFile, overwrite = true)
+        tempFile.delete()
+    }
+    return bmp
 }
 
 private fun loadBitmap(file: File): ImageBitmap? {
