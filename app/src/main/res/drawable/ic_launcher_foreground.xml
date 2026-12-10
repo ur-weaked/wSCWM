@@ -4,7 +4,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Top-right crop bracket -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
@@ -12,7 +11,6 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M25,33h47c2.2,0 4,1.8 4,4v47" />
-    <!-- Top-left crop stem separated cleanly above logo -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
@@ -20,7 +18,6 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M33,25v15" />
-    <!-- Bottom-right crop stem separated cleanly to the right of logo -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
@@ -28,7 +25,6 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M69,76h15" />
-    <!-- Personal logo separated at the bottom-left corner -->
     <group
         android:translateX="28.44"
         android:translateY="44.72"

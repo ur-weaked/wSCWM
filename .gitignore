@@ -1,19 +1,12 @@
-# Gradle & build artifacts
 .gradle/
 build/
 app/build/
 captures/
-
-# Android Studio / IDE
 .idea/
 *.iml
 local.properties
-
-# Keystores & signing secrets
 *.jks
 *.keystore
 keystore.properties
-
-# OS files
 .DS_Store
 Thumbs.db

@@ -4,11 +4,9 @@
     android:height="24dp"
     android:viewportWidth="70"
     android:viewportHeight="70">
-    <!-- Tightly framed copy of ic_launcher_foreground tuned to ~2dp status bar stroke weight -->
     <group
         android:translateX="-19.5"
         android:translateY="-19.5">
-        <!-- Top-right crop bracket -->
         <path
             android:fillColor="#00000000"
             android:strokeColor="#FFFFFF"
@@ -16,7 +14,6 @@
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
             android:pathData="M25,33h47c2.2,0 4,1.8 4,4v47" />
-        <!-- Top-left crop stem separated cleanly above logo -->
         <path
             android:fillColor="#00000000"
             android:strokeColor="#FFFFFF"
@@ -24,7 +21,6 @@
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
             android:pathData="M33,25v15" />
-        <!-- Bottom-right crop stem separated cleanly to the right of logo -->
         <path
             android:fillColor="#00000000"
             android:strokeColor="#FFFFFF"
@@ -32,7 +28,6 @@
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
             android:pathData="M69,76h15" />
-        <!-- Personal logo separated at the bottom-left corner with matching ~1.8dp bar weight -->
         <group
             android:translateX="28.0"
             android:translateY="45.2"
