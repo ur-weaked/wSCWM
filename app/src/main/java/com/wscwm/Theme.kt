@@ -3,14 +3,18 @@ package com.wscwm
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,11 +25,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -130,34 +136,7 @@ internal fun CollapsibleGlassCard(
                     )
                 }
             }
-            val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val leftX = size.width * 0.22f
-                val midX = size.width * 0.5f
-                val rightX = size.width * 0.78f
-                val topY = size.height * 0.34f
-                val bottomY = size.height * 0.66f
-                val path = Path().apply {
-                    if (expanded) {
-                        moveTo(leftX, bottomY)
-                        lineTo(midX, topY)
-                        lineTo(rightX, bottomY)
-                    } else {
-                        moveTo(leftX, topY)
-                        lineTo(midX, bottomY)
-                        lineTo(rightX, topY)
-                    }
-                }
-                drawPath(
-                    path = path,
-                    color = chevronColor,
-                    style = Stroke(
-                        width = 2.2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                )
-            }
+            ExpandChevron(expanded = expanded)
         }
 
         AnimatedVisibility(visible = expanded) {
@@ -170,6 +149,98 @@ internal fun CollapsibleGlassCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     content = content
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExpandChevron(expanded: Boolean) {
+    val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val leftX = size.width * 0.22f
+        val midX = size.width * 0.5f
+        val rightX = size.width * 0.78f
+        val topY = size.height * 0.34f
+        val bottomY = size.height * 0.66f
+        val path = Path().apply {
+            if (expanded) {
+                moveTo(leftX, bottomY)
+                lineTo(midX, topY)
+                lineTo(rightX, bottomY)
+            } else {
+                moveTo(leftX, topY)
+                lineTo(midX, bottomY)
+                lineTo(rightX, topY)
+            }
+        }
+        drawPath(
+            path = path,
+            color = chevronColor,
+            style = Stroke(
+                width = 2.2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
+@Composable
+internal fun CircularToggleRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        val borderColor = if (checked) AppGreen else MaterialTheme.colorScheme.outline
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (checked) AppGreen else Color.Transparent)
+                .border(1.8.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Canvas(modifier = Modifier.size(12.dp)) {
+                    val path = Path().apply {
+                        moveTo(size.width * 0.14f, size.height * 0.52f)
+                        lineTo(size.width * 0.40f, size.height * 0.78f)
+                        lineTo(size.width * 0.86f, size.height * 0.24f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color.White,
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
             }
         }
     }

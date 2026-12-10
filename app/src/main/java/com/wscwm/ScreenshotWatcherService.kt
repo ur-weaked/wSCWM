@@ -3,6 +3,7 @@ package com.wscwm
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -41,6 +42,7 @@ import java.util.Collections
 class ScreenshotWatcherService : Service() {
 
     companion object {
+        const val ACTION_STOP_AUTO_EDIT = "com.wscwm.ACTION_STOP_AUTO_EDIT"
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
     }
@@ -69,6 +71,11 @@ class ScreenshotWatcherService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_AUTO_EDIT) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         createNotificationChannel()
         startForeground(1001, createNotification())
         if (!_isRunning.value) {
@@ -122,7 +129,8 @@ class ScreenshotWatcherService : Service() {
         val wmPosition = prefs.getString("wm_position", "bottom-right") ?: "bottom-right"
         val wmX = prefs.getInt("wm_x", 24).coerceAtLeast(0)
         val wmY = prefs.getInt("wm_y", 24).coerceAtLeast(0)
-        val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", false)
+        val removeWmMargin = prefs.getBoolean("remove_wm_margin", false)
+        val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", true)
         val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
 
         val rootTreeUri = Uri.parse(treeUriStr)
@@ -230,7 +238,8 @@ class ScreenshotWatcherService : Service() {
                 watermarkFile = watermarkFile,
                 watermarkPosition = wmPosition,
                 watermarkX = wmX,
-                watermarkY = wmY
+                watermarkY = wmY,
+                removeWatermarkMargin = removeWmMargin
             )
 
             if (outcome.success) {
@@ -338,7 +347,7 @@ class ScreenshotWatcherService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "watcher_channel",
-                "Screenshot Monitor",
+                "Screenshot Auto-Edit",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
@@ -346,11 +355,32 @@ class ScreenshotWatcherService : Service() {
     }
 
     private fun createNotification(): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+            action = ACTION_STOP_AUTO_EDIT
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
             .setContentText("Ready for a new screenshot.")
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
+            .setContentIntent(openPendingIntent)
+            .addAction(0, "Stop", stopPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .build()

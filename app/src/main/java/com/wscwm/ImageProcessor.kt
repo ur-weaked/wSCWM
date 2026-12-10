@@ -125,14 +125,15 @@ object ImageProcessor {
         wmH: Int,
         position: String,
         customX: Int,
-        customY: Int
+        customY: Int,
+        removeMargin: Boolean = false
     ): WatermarkPlacement {
         val safeW = wmW.coerceAtLeast(1)
         val safeH = wmH.coerceAtLeast(1)
         val scale = min((cropW * 0.30f) / safeW, (cropH * 0.30f) / safeH).coerceAtMost(1f)
         val outW = (safeW * scale).toInt().coerceAtLeast(1)
         val outH = (safeH * scale).toInt().coerceAtLeast(1)
-        val margin = 24f
+        val margin = if (removeMargin) 0f else 24f
         val maxX = (cropW - outW).toFloat().coerceAtLeast(0f)
         val maxY = (cropH - outH).toFloat().coerceAtLeast(0f)
 
@@ -157,7 +158,8 @@ object ImageProcessor {
         watermarkFile: File?,
         watermarkPosition: String = "bottom-right",
         watermarkX: Int = 24,
-        watermarkY: Int = 24
+        watermarkY: Int = 24,
+        removeWatermarkMargin: Boolean = false
     ): ProcessOutcome = withContext(Dispatchers.IO) {
         var original: Bitmap? = null
         var cropped: Bitmap? = null
@@ -212,7 +214,8 @@ object ImageProcessor {
                         wmH = wm.height,
                         position = watermarkPosition,
                         customX = watermarkX,
-                        customY = watermarkY
+                        customY = watermarkY,
+                        removeMargin = removeWatermarkMargin
                     )
                     val finalWm = if (placement.width != wm.width || placement.height != wm.height) {
                         scaledWatermark = Bitmap.createScaledBitmap(wm, placement.width, placement.height, true)

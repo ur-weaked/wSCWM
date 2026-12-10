@@ -67,6 +67,7 @@ internal fun PreviewCanvasBox(
     watermarkPosition: String,
     watermarkX: Int,
     watermarkY: Int,
+    removeWatermarkMargin: Boolean = false,
     cornerRadius: Dp = 12.dp,
     modifier: Modifier = Modifier
 ) {
@@ -172,7 +173,8 @@ internal fun PreviewCanvasBox(
                     wmH = wm.height,
                     position = watermarkPosition,
                     customX = watermarkX,
-                    customY = watermarkY
+                    customY = watermarkY,
+                    removeMargin = removeWatermarkMargin
                 )
                 val canvasScaleX = keptW / cropPlan.width.toFloat()
                 val canvasScaleY = keptH / cropPlan.height.toFloat()
@@ -205,6 +207,7 @@ internal fun EnlargedPreviewDialog(
     watermarkPosition: String,
     watermarkX: Int,
     watermarkY: Int,
+    removeWatermarkMargin: Boolean = false,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -262,6 +265,7 @@ internal fun EnlargedPreviewDialog(
                         watermarkPosition = watermarkPosition,
                         watermarkX = watermarkX,
                         watermarkY = watermarkY,
+                        removeWatermarkMargin = removeWatermarkMargin,
                         cornerRadius = 16.dp,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -339,16 +343,28 @@ internal fun InfoDialog(
         } else {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 300.dp)
+                    .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("1. Grant Storage & Notification permissions. Notifications keep the app active, and storage allows saving the screenshot.", style = MaterialTheme.typography.bodySmall)
-                Text("2. Select a fullscreen screenshot for the top preview, and allow access to your Screenshots folder.", style = MaterialTheme.typography.bodySmall)
-                Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots get cropped.", style = MaterialTheme.typography.bodySmall)
-                Text("4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap Save Trim.", style = MaterialTheme.typography.bodySmall)
-                Text("5. Optional: Select a .PNG watermark and choose its position from the dropdown.", style = MaterialTheme.typography.bodySmall)
-                Text("6. Tap Start Background Monitor at the bottom. Set App Battery Usage to Unrestricted in Android Settings so the monitor stays active.", style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("1. Allow permissions", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Grant Notifications and Storage permissions so the app can run and save screenshots.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("2. Select screenshot & folder", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Pick a fullscreen screenshot for the top preview and connect your Screenshots folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("3. Set crop settings", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Set how much you want to trim from each side for Portrait and Landscape, then tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("4. Add a watermark", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("You may add a watermark by picking a .PNG watermark, choose its position, and tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("Tap Start Auto-Edit at the bottom when you're ready.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text("Tip: Set App Battery Usage to Unrestricted in Android Settings so Auto-Edit stays active.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
 
