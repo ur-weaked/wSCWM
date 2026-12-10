@@ -1,6 +1,8 @@
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="84" alt="Screenshot CWM app icon" />
+
 # Screenshot CWM
 
-**4.0.1 • weaked**  
+**4.0.2 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
@@ -14,7 +16,25 @@ Automatically trim status bars and navigation bars from your screenshots, add an
 > **Beta / Work in Progress:** This app is still in beta. Core features work offline day-to-day, and updates are released when fixes or improvements are needed.
 
 ## Download
-Get the latest signed app installer from [**GitHub Releases**](https://github.com/ur-weaked/wSCWM/releases). Download the `.apk` file and tap it on your Android phone to install. See [**What's New (CHANGELOG.md)**](CHANGELOG.md) for version history.
+Get the latest signed app installer from [**GitHub Releases**](https://github.com/ur-weaked/wSCWM/releases), or install and track updates directly with **Obtainium**. See [**What's New (CHANGELOG.md)**](CHANGELOG.md) for version history.
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.wscwm%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fur-weaked%252FwSCWM%2522%252C%2522author%2522%253A%2522ur-weaked%2522%252C%2522name%2522%253A%2522Screenshot%2520CWM%2522%257D">
+  <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54" />
+</a>
+
+## Screenshots
+
+### Light Mode *(No Live Preview Set)*
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="250" alt="Light mode screenshot 1 without live preview" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="250" alt="Light mode screenshot 2 without live preview" />
+</p>
+
+### Dark Mode *(With Homescreen Live Preview)*
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="250" alt="Dark mode screenshot 3 with live homescreen preview" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="250" alt="Dark mode screenshot 4 with live homescreen preview" />
+</p>
 
 ## What It Does
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.

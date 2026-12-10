@@ -1,0 +1,418 @@
+package com.wscwm
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.min
+
+@Composable
+internal fun PreviewCanvasBox(
+    previewBitmap: ImageBitmap?,
+    previewW: Int,
+    previewH: Int,
+    cropPlan: CropPlan,
+    trimRightPx: Int,
+    trimBottomPx: Int,
+    hasWatermark: Boolean,
+    watermarkPreview: ImageBitmap?,
+    watermarkPosition: String,
+    watermarkX: Int,
+    watermarkY: Int,
+    cornerRadius: Dp = 12.dp,
+    modifier: Modifier = Modifier
+) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (previewBitmap != null) {
+            Image(
+                bitmap = previewBitmap,
+                contentDescription = "Live screenshot preview",
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "09:41",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Text(
+                    text = "${previewW}×${previewH} Homescreen",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                        .align(Alignment.CenterHorizontally)
+                )
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val topPx = (cropPlan.top.toFloat() / previewH) * size.height
+            val leftPx = (cropPlan.left.toFloat() / previewW) * size.width
+            val keptW = (cropPlan.width.toFloat() / previewW) * size.width
+            val keptH = (cropPlan.height.toFloat() / previewH) * size.height
+            val shade = Color(0x88000000)
+
+            if (!cropPlan.bypassCrop) {
+                if (topPx > 0f) {
+                    drawRect(shade, Offset.Zero, Size(size.width, min(topPx, size.height)))
+                }
+                if (topPx + keptH < size.height) {
+                    drawRect(shade, Offset(0f, topPx + keptH), Size(size.width, size.height - (topPx + keptH)))
+                }
+                if (leftPx > 0f) {
+                    drawRect(shade, Offset(0f, topPx), Size(min(leftPx, size.width), keptH))
+                }
+                if (leftPx + keptW < size.width) {
+                    drawRect(shade, Offset(leftPx + keptW, topPx), Size(size.width - (leftPx + keptW), keptH))
+                }
+            }
+
+            val borderStrokePx = 2.dp.toPx()
+            val halfStroke = borderStrokePx / 2f
+            val rOuter = (cornerRadius.toPx() - halfStroke).coerceAtLeast(0f)
+            val borderLeft = (leftPx + halfStroke).coerceIn(0f, size.width)
+            val borderTop = (topPx + halfStroke).coerceIn(0f, size.height)
+            val borderRight = (leftPx + keptW - halfStroke).coerceAtLeast(borderLeft + 1f)
+            val borderBottom = (topPx + keptH - halfStroke).coerceAtLeast(borderTop + 1f)
+            val noTop = cropPlan.bypassCrop || cropPlan.top == 0
+            val noLeft = cropPlan.bypassCrop || cropPlan.left == 0
+            val noRight = cropPlan.bypassCrop || trimRightPx == 0
+            val noBottom = cropPlan.bypassCrop || trimBottomPx == 0
+
+            val borderPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = borderLeft,
+                        top = borderTop,
+                        right = borderRight,
+                        bottom = borderBottom,
+                        topLeftCornerRadius = if (noTop && noLeft) CornerRadius(rOuter) else CornerRadius.Zero,
+                        topRightCornerRadius = if (noTop && noRight) CornerRadius(rOuter) else CornerRadius.Zero,
+                        bottomRightCornerRadius = if (noBottom && noRight) CornerRadius(rOuter) else CornerRadius.Zero,
+                        bottomLeftCornerRadius = if (noBottom && noLeft) CornerRadius(rOuter) else CornerRadius.Zero
+                    )
+                )
+            }
+            drawPath(
+                path = borderPath,
+                color = accentColor,
+                style = Stroke(width = borderStrokePx)
+            )
+
+            val wm = watermarkPreview
+            if (hasWatermark && wm != null) {
+                val placement = ImageProcessor.planWatermark(
+                    cropW = cropPlan.width,
+                    cropH = cropPlan.height,
+                    wmW = wm.width,
+                    wmH = wm.height,
+                    position = watermarkPosition,
+                    customX = watermarkX,
+                    customY = watermarkY
+                )
+                val canvasScaleX = keptW / cropPlan.width.toFloat()
+                val canvasScaleY = keptH / cropPlan.height.toFloat()
+                drawImage(
+                    image = wm,
+                    dstOffset = IntOffset(
+                        (leftPx + placement.x * canvasScaleX).toInt(),
+                        (topPx + placement.y * canvasScaleY).toInt()
+                    ),
+                    dstSize = IntSize(
+                        (placement.width * canvasScaleX).toInt().coerceAtLeast(1),
+                        (placement.height * canvasScaleY).toInt().coerceAtLeast(1)
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EnlargedPreviewDialog(
+    previewBitmap: ImageBitmap?,
+    previewW: Int,
+    previewH: Int,
+    cropPlan: CropPlan,
+    trimRightPx: Int,
+    trimBottomPx: Int,
+    hasWatermark: Boolean,
+    watermarkPreview: ImageBitmap?,
+    watermarkPosition: String,
+    watermarkX: Int,
+    watermarkY: Int,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val maxW = maxWidth * 0.80f
+            val maxH = (maxHeight * 0.80f).coerceAtMost((maxHeight - 72.dp).coerceAtLeast(160.dp))
+            val aspect = (previewW.toFloat() / previewH.toFloat()).coerceIn(0.25f, 3.5f)
+            val fitW: Dp
+            val fitH: Dp
+            if (maxW / aspect <= maxH) {
+                fitW = maxW
+                fitH = maxW / aspect
+            } else {
+                fitH = maxH
+                fitW = maxH * aspect
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)),
+                    shadowElevation = 16.dp,
+                    modifier = Modifier
+                        .size(fitW, fitH)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {}
+                ) {
+                    PreviewCanvasBox(
+                        previewBitmap = previewBitmap,
+                        previewW = previewW,
+                        previewH = previewH,
+                        cropPlan = cropPlan,
+                        trimRightPx = trimRightPx,
+                        trimBottomPx = trimBottomPx,
+                        hasWatermark = hasWatermark,
+                        watermarkPreview = watermarkPreview,
+                        watermarkPosition = watermarkPosition,
+                        watermarkX = watermarkX,
+                        watermarkY = watermarkY,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Surface(
+                    onClick = onDismiss,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .semantics { contentDescription = "Close enlarged preview" }
+                    ) {
+                        Canvas(modifier = Modifier.size(14.dp)) {
+                            val stroke = 2.dp.toPx()
+                            drawLine(
+                                color = onSurfaceColor,
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height),
+                                strokeWidth = stroke,
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = onSurfaceColor,
+                                start = Offset(size.width, 0f),
+                                end = Offset(0f, size.height),
+                                strokeWidth = stroke,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InfoDialog(
+    appVersionName: String,
+    section: String,
+    onToggleSection: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    GlassDialog(onDismiss = onDismiss) {
+        Text(
+            text = if (section == "info") "Screenshot CWM" else "Instructions for Use",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (section == "info") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "${appVersionName} • weaked",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Screenshot Crop, Watermark.",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Open-source, 100% offline and no unnecessary permissions. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark, and copies the image to your clipboard.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("1. Grant Storage & Notification permissions. Notifications keep the app active, and storage allows saving the screenshot.", style = MaterialTheme.typography.bodySmall)
+                Text("2. Select a fullscreen screenshot for the top preview, and allow access to your Screenshots folder.", style = MaterialTheme.typography.bodySmall)
+                Text("3. Confirm Device Screen Size (Auto or manual). Captures smaller than this skip cropping; fullscreen & long screenshots get cropped.", style = MaterialTheme.typography.bodySmall)
+                Text("4. Set how many pixels to trim from each side for portrait and landscape screenshots, then tap Save Trim.", style = MaterialTheme.typography.bodySmall)
+                Text("5. Optional: Select a .PNG watermark and choose its position from the dropdown.", style = MaterialTheme.typography.bodySmall)
+                Text("6. Tap Start Background Monitor at the bottom. Set App Battery Usage to Unrestricted in Android Settings so the monitor stays active.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Close")
+            }
+            Button(
+                onClick = onToggleSection,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (section == "info") "Instructions" else "Back")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ClearWatermarkDialog(
+    watermarkName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    GlassDialog(onDismiss = onDismiss) {
+        Text(
+            text = "Clear Watermark?",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Remove ${watermarkName}? Screenshots will still crop and save without an overlay until you pick a new PNG.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Cancel")
+            }
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(22.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Clear")
+            }
+        }
+    }
+}

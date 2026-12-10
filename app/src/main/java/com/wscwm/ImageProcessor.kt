@@ -1,11 +1,17 @@
 package com.wscwm
 
+import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -18,6 +24,24 @@ data class TrimInsets(
     val left: Int = 0,
     val right: Int = 0,
     val bottom: Int = 0
+) {
+    val hasAny: Boolean
+        get() = top > 0 || left > 0 || right > 0 || bottom > 0
+}
+
+data class CropPlan(
+    val bypassCrop: Boolean,
+    val left: Int,
+    val top: Int,
+    val width: Int,
+    val height: Int
+)
+
+data class WatermarkPlacement(
+    val x: Float,
+    val y: Float,
+    val width: Int,
+    val height: Int
 )
 
 data class ProcessOutcome(
@@ -25,7 +49,103 @@ data class ProcessOutcome(
     val cropBypassed: Boolean = false
 )
 
+fun SharedPreferences.readTrim(prefix: String): TrimInsets = TrimInsets(
+    top = getInt("${prefix}_trim_top", 0).coerceAtLeast(0),
+    left = getInt("${prefix}_trim_left", 0).coerceAtLeast(0),
+    right = getInt("${prefix}_trim_right", 0).coerceAtLeast(0),
+    bottom = getInt("${prefix}_trim_bottom", 0).coerceAtLeast(0)
+)
+
+fun SharedPreferences.writeTrim(prefix: String, trim: TrimInsets) {
+    edit()
+        .putInt("${prefix}_trim_top", trim.top)
+        .putInt("${prefix}_trim_left", trim.left)
+        .putInt("${prefix}_trim_right", trim.right)
+        .putInt("${prefix}_trim_bottom", trim.bottom)
+        .apply()
+}
+
 object ImageProcessor {
+
+    fun getDeviceScreenSize(context: Context): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && context is Activity) {
+            val bounds = context.windowManager.currentWindowMetrics.bounds
+            return bounds.width().coerceAtLeast(1) to bounds.height().coerceAtLeast(1)
+        }
+        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+        if (display != null) {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            display.getRealMetrics(metrics)
+            if (metrics.widthPixels > 0 && metrics.heightPixels > 0) {
+                return metrics.widthPixels to metrics.heightPixels
+            }
+        }
+        val res = context.resources.displayMetrics
+        return res.widthPixels.coerceAtLeast(1) to res.heightPixels.coerceAtLeast(1)
+    }
+
+    fun planCrop(
+        srcW: Int,
+        srcH: Int,
+        refW: Int,
+        refH: Int,
+        portrait: TrimInsets,
+        landscape: TrimInsets
+    ): CropPlan {
+        val isLandscape = srcW > srcH
+        val refMin = min(refW.coerceAtLeast(1), refH.coerceAtLeast(1))
+        val refMax = max(refW.coerceAtLeast(1), refH.coerceAtLeast(1))
+        val expectedW = if (isLandscape) refMax else refMin
+        val expectedH = if (isLandscape) refMin else refMax
+
+        if (srcW < expectedW || srcH < expectedH) {
+            return CropPlan(
+                bypassCrop = true,
+                left = 0,
+                top = 0,
+                width = srcW.coerceAtLeast(1),
+                height = srcH.coerceAtLeast(1)
+            )
+        }
+
+        val trim = if (isLandscape) landscape else portrait
+        val left = trim.left.coerceIn(0, (srcW - 1).coerceAtLeast(0))
+        val top = trim.top.coerceIn(0, (srcH - 1).coerceAtLeast(0))
+        val width = (srcW - left - trim.right.coerceAtLeast(0)).coerceIn(1, (srcW - left).coerceAtLeast(1))
+        val height = (srcH - top - trim.bottom.coerceAtLeast(0)).coerceIn(1, (srcH - top).coerceAtLeast(1))
+        return CropPlan(bypassCrop = false, left = left, top = top, width = width, height = height)
+    }
+
+    fun planWatermark(
+        cropW: Int,
+        cropH: Int,
+        wmW: Int,
+        wmH: Int,
+        position: String,
+        customX: Int,
+        customY: Int
+    ): WatermarkPlacement {
+        val safeW = wmW.coerceAtLeast(1)
+        val safeH = wmH.coerceAtLeast(1)
+        val scale = min((cropW * 0.30f) / safeW, (cropH * 0.30f) / safeH).coerceAtMost(1f)
+        val outW = (safeW * scale).toInt().coerceAtLeast(1)
+        val outH = (safeH * scale).toInt().coerceAtLeast(1)
+        val margin = 24f
+        val maxX = (cropW - outW).toFloat().coerceAtLeast(0f)
+        val maxY = (cropH - outH).toFloat().coerceAtLeast(0f)
+
+        val (x, y) = when (position) {
+            "top-left" -> min(margin, maxX) to min(margin, maxY)
+            "top-right" -> (cropW - outW - margin).coerceAtLeast(0f) to min(margin, maxY)
+            "center" -> ((cropW - outW) / 2f).coerceAtLeast(0f) to ((cropH - outH) / 2f).coerceAtLeast(0f)
+            "bottom-left" -> min(margin, maxX) to (cropH - outH - margin).coerceAtLeast(0f)
+            "custom" -> customX.coerceAtLeast(0).toFloat().coerceIn(0f, maxX) to customY.coerceAtLeast(0).toFloat().coerceIn(0f, maxY)
+            else -> (cropW - outW - margin).coerceAtLeast(0f) to (cropH - outH - margin).coerceAtLeast(0f)
+        }
+        return WatermarkPlacement(x, y, outW, outH)
+    }
 
     suspend fun processAndOverwrite(
         context: Context,
@@ -46,7 +166,6 @@ object ImageProcessor {
         var scaledWatermark: Bitmap? = null
 
         try {
-            // Retry decode: System might still be flushing image data
             for (attempt in 1..5) {
                 original = context.contentResolver.openInputStream(targetFileUri)?.use { stream ->
                     BitmapFactory.decodeStream(stream)
@@ -56,42 +175,25 @@ object ImageProcessor {
             }
 
             val orig = original ?: return@withContext ProcessOutcome(false)
+            val plan = planCrop(
+                srcW = orig.width,
+                srcH = orig.height,
+                refW = refScreenWidth,
+                refH = refScreenHeight,
+                portrait = portraitTrim,
+                landscape = landscapeTrim
+            )
 
-            val refMin = min(refScreenWidth.coerceAtLeast(1), refScreenHeight.coerceAtLeast(1))
-            val refMax = max(refScreenWidth.coerceAtLeast(1), refScreenHeight.coerceAtLeast(1))
-            val isLandscape = orig.width > orig.height
-            val expectedW = if (isLandscape) refMax else refMin
-            val expectedH = if (isLandscape) refMin else refMax
-
-            // Only screenshots smaller than reference screen size bypass cropping.
-            // Fullscreen and long scrolling screenshots still get cropped.
-            val isSmallerThanScreen = orig.width < expectedW || orig.height < expectedH
-
-            val cropW: Int
-            val cropH: Int
-            if (isSmallerThanScreen) {
-                cropped = orig
-                cropW = orig.width
-                cropH = orig.height
+            cropped = if (plan.bypassCrop) {
+                orig
             } else {
-                val trim = if (isLandscape) landscapeTrim else portraitTrim
-                val safeLeft = trim.left.coerceIn(0, (orig.width - 1).coerceAtLeast(0))
-                val safeTop = trim.top.coerceIn(0, (orig.height - 1).coerceAtLeast(0))
-                val safeRight = trim.right.coerceAtLeast(0)
-                val safeBottom = trim.bottom.coerceAtLeast(0)
-                val maxW = (orig.width - safeLeft).coerceAtLeast(1)
-                val maxH = (orig.height - safeTop).coerceAtLeast(1)
-                cropW = (orig.width - safeLeft - safeRight).coerceIn(1, maxW)
-                cropH = (orig.height - safeTop - safeBottom).coerceIn(1, maxH)
-                cropped = Bitmap.createBitmap(orig, safeLeft, safeTop, cropW, cropH)
+                Bitmap.createBitmap(orig, plan.left, plan.top, plan.width, plan.height)
             }
 
-            // Canvas initialization
-            outputBitmap = Bitmap.createBitmap(cropW, cropH, Bitmap.Config.ARGB_8888)
+            outputBitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(outputBitmap!!)
             canvas.drawBitmap(cropped!!, 0f, 0f, null)
 
-            // Release source & cropped bitmaps immediately before watermark/compression
             if (cropped !== original) {
                 cropped?.recycle()
             }
@@ -99,51 +201,38 @@ object ImageProcessor {
             original?.recycle()
             original = null
 
-            // Watermark application (skipped cleanly if no watermark file exists)
             if (watermarkFile != null && watermarkFile.exists()) {
                 watermark = BitmapFactory.decodeFile(watermarkFile.absolutePath)
-                if (watermark != null) {
-                    val maxW = cropW * 0.30f
-                    val maxH = cropH * 0.30f
-                    val scale = min(maxW / watermark!!.width, maxH / watermark!!.height)
-
-                    val finalWm = if (scale < 1.0f) {
-                        val scaledW = (watermark!!.width * scale).toInt().coerceAtLeast(1)
-                        val scaledH = (watermark!!.height * scale).toInt().coerceAtLeast(1)
-                        scaledWatermark = Bitmap.createScaledBitmap(watermark!!, scaledW, scaledH, true)
+                val wm = watermark
+                if (wm != null) {
+                    val placement = planWatermark(
+                        cropW = plan.width,
+                        cropH = plan.height,
+                        wmW = wm.width,
+                        wmH = wm.height,
+                        position = watermarkPosition,
+                        customX = watermarkX,
+                        customY = watermarkY
+                    )
+                    val finalWm = if (placement.width != wm.width || placement.height != wm.height) {
+                        scaledWatermark = Bitmap.createScaledBitmap(wm, placement.width, placement.height, true)
                         scaledWatermark!!
                     } else {
-                        watermark!!
+                        wm
                     }
-
-                    val margin = 24f
-                    val maxPosX = (cropW - finalWm.width).toFloat().coerceAtLeast(0f)
-                    val maxPosY = (cropH - finalWm.height).toFloat().coerceAtLeast(0f)
-
-                    val (posX, posY) = when (watermarkPosition) {
-                        "top-left" -> min(margin, maxPosX) to min(margin, maxPosY)
-                        "top-right" -> (cropW - finalWm.width - margin).coerceAtLeast(0f) to min(margin, maxPosY)
-                        "center" -> ((cropW - finalWm.width) / 2f).coerceAtLeast(0f) to ((cropH - finalWm.height) / 2f).coerceAtLeast(0f)
-                        "bottom-left" -> min(margin, maxPosX) to (cropH - finalWm.height - margin).coerceAtLeast(0f)
-                        "custom" -> watermarkX.toFloat().coerceIn(0f, maxPosX) to watermarkY.toFloat().coerceIn(0f, maxPosY)
-                        else -> (cropW - finalWm.width - margin).coerceAtLeast(0f) to (cropH - finalWm.height - margin).coerceAtLeast(0f)
-                    }
-
-                    canvas.drawBitmap(finalWm, posX, posY, Paint(Paint.ANTI_ALIAS_FLAG))
+                    canvas.drawBitmap(finalWm, placement.x, placement.y, Paint(Paint.ANTI_ALIAS_FLAG))
                 }
             }
 
-            // Truncate and rewrite file
             context.contentResolver.openOutputStream(targetFileUri, "wt")?.use { output ->
                 outputBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, output)
             } ?: return@withContext ProcessOutcome(false)
 
-            ProcessOutcome(success = true, cropBypassed = isSmallerThanScreen)
+            ProcessOutcome(success = true, cropBypassed = plan.bypassCrop)
         } catch (e: Exception) {
             e.printStackTrace()
             ProcessOutcome(false)
         } finally {
-            // Clean up all bitmaps in reverse order
             scaledWatermark?.recycle()
             watermark?.recycle()
             outputBitmap?.recycle()

@@ -10,7 +10,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
-import android.hardware.display.DisplayManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -22,8 +21,6 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.util.DisplayMetrics
-import android.view.Display
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
@@ -92,7 +89,6 @@ class ScreenshotWatcherService : Service() {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        // Keep watcher loop alive if a transient SAF or MediaStore error occurs
                     }
                 }
             }
@@ -113,41 +109,15 @@ class ScreenshotWatcherService : Service() {
         )
     }
 
-    private fun detectDisplayDimensions(): Pair<Int, Int> {
-        val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-        val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
-        if (display != null) {
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            display.getRealMetrics(metrics)
-            if (metrics.widthPixels > 0 && metrics.heightPixels > 0) {
-                return metrics.widthPixels to metrics.heightPixels
-            }
-        }
-        val res = resources.displayMetrics
-        return res.widthPixels.coerceAtLeast(1) to res.heightPixels.coerceAtLeast(1)
-    }
-
     private suspend fun handleMediaStoreChange() {
         val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         val treeUriStr = prefs.getString("tree_uri", null) ?: return
-        val (detectedW, detectedH) = detectDisplayDimensions()
+        val (detectedW, detectedH) = ImageProcessor.getDeviceScreenSize(this)
 
         val refW = prefs.getInt("ref_screen_w", detectedW).coerceAtLeast(1)
         val refH = prefs.getInt("ref_screen_h", detectedH).coerceAtLeast(1)
-
-        val portraitTrim = TrimInsets(
-            top = prefs.getInt("p_trim_top", 0).coerceAtLeast(0),
-            left = prefs.getInt("p_trim_left", 0).coerceAtLeast(0),
-            right = prefs.getInt("p_trim_right", 0).coerceAtLeast(0),
-            bottom = prefs.getInt("p_trim_bottom", 0).coerceAtLeast(0)
-        )
-        val landscapeTrim = TrimInsets(
-            top = prefs.getInt("l_trim_top", 0).coerceAtLeast(0),
-            left = prefs.getInt("l_trim_left", 0).coerceAtLeast(0),
-            right = prefs.getInt("l_trim_right", 0).coerceAtLeast(0),
-            bottom = prefs.getInt("l_trim_bottom", 0).coerceAtLeast(0)
-        )
+        val portraitTrim = prefs.readTrim("p")
+        val landscapeTrim = prefs.readTrim("l")
 
         val wmPosition = prefs.getString("wm_position", "bottom-right") ?: "bottom-right"
         val wmX = prefs.getInt("wm_x", 24).coerceAtLeast(0)
@@ -313,26 +283,22 @@ class ScreenshotWatcherService : Service() {
             } finally {
                 afd.close()
             }
-            player.setOnCompletionListener { mp ->
-                try {
-                    mp.release()
-                } catch (_: Exception) {
-                }
-            }
+            player.setOnCompletionListener { it.releaseSafely() }
             player.setOnErrorListener { mp, _, _ ->
-                try {
-                    mp.release()
-                } catch (_: Exception) {
-                }
+                mp.releaseSafely()
                 true
             }
             player.prepare()
             player.start()
         } catch (_: Exception) {
-            try {
-                player?.release()
-            } catch (_: Exception) {
-            }
+            player?.releaseSafely()
+        }
+    }
+
+    private fun MediaPlayer.releaseSafely() {
+        try {
+            release()
+        } catch (_: Exception) {
         }
     }
 

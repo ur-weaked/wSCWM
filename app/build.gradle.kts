@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 5
-        versionName = "4.0.1"
+        versionName = "4.0.2"
     }
 
     val keystoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -55,7 +55,6 @@ android {
         compose = true
     }
     dependenciesInfo {
-        // Required by F-Droid: omits Google's encrypted dependency metadata block from APKs/AABs
         includeInApk = false
         includeInBundle = false
     }

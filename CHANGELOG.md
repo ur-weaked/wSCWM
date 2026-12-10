@@ -3,6 +3,10 @@
 > **Status: (Work in Progress)**  
 > Screenshot CWM is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
+## 4.0.2 (work in progress)
+**Changed**
+- Simplified and modularized the Android Kotlin codebase into focused modules (`Theme.kt`, `PreviewAndDialogs.kt`, `ImageProcessor.kt`), consolidating duplicated crop/watermark logic and stripping comments for the public release.
+
 ## 4.0.1 (work in progress)
 **Changed**
 - Styled the **Watermark Position** dropdown menu with translucent glass, rounded corners, an emerald accent border, and a highlighted active selection (replacing gray menu background in dark-mode).

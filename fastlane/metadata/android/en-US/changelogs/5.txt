@@ -1,6 +1,7 @@
-4.0.1 (work in progress)
+4.0.2 (work in progress)
 
 Changed & Improved
-- Styled the Watermark Position dropdown with translucent glass, rounded corners, an emerald accent border, and an active row highlight for a cleaner dark-mode look.
-- Added a "Clear Watermark?" confirmation dialog before deleting the saved Watermark PNG to prevent accidental clears.
-- Tap the Live Preview to open an enlarged 80% viewport pop-up for clear crop and watermark inspection.
+- Simplified and modularized the codebase, consolidating shared crop/watermark logic and UI components.
+- Styled the Watermark Position dropdown with translucent glass, rounded corners, and an emerald accent border.
+- Added a "Clear Watermark?" confirmation dialog before deleting the saved watermark PNG.
+- Tap the Live Preview to open an enlarged 80% viewport pop-up.
