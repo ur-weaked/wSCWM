@@ -7,6 +7,7 @@
 **Added & Changed**
 - Added collapsible **Advanced Options** containing circular checkboxes for **Remove Watermark Margin** (flush corner presets) and **Play a sound after image is copied** (enabled by default), plus an expandable **Set Custom Screen Size** section.
 - Renamed **Start Background Monitor** to **Start Auto-Edit** and added tap-to-open and a **Stop** button to the ongoing notification.
+- Allowed picking the fullscreen preview screenshot and PNG watermark through Gallery / Photos apps as well as Files.
 - Unified section action buttons to **Save** (including adding a **Save** button to Watermark) and streamlined the in-app instructions and README.
 - Simplified and modularized the Android Kotlin codebase into focused modules (`Theme.kt`, `PreviewAndDialogs.kt`, `ImageProcessor.kt`), consolidating shared logic and stripping comments for the public release.
 
