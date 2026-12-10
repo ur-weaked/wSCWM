@@ -23,16 +23,11 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 </a>
 
 ## Screenshots
-
 **Light Mode (No Live Preview)**
-| | |
-| :---: | :---: |
-| ![Screenshot 1](fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg) | ![Screenshot 2](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) |
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="45%"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="45%">
 
 **Dark Mode (With Live Preview)**
-| | |
-| :---: | :---: |
-| ![Screenshot 3](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) | ![Screenshot 4](fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg) |
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="45%"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="45%">
 
 ## What It Does
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
