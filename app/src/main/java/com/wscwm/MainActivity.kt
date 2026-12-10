@@ -9,7 +9,9 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -201,8 +203,12 @@ fun ScreenshotCropperScreen() {
                 previewBitmap = bmp
                 previewSize = bmp.width to bmp.height
                 editingOrientation = if (bmp.width > bmp.height) "landscape" else "portrait"
-                Toast.makeText(context, "Preview loaded; now tap Use this folder", Toast.LENGTH_SHORT).show()
-                folderPicker.launch(deriveFolderInitialUri(context, it))
+                if (folderUriStr == null) {
+                    Toast.makeText(context, "Preview loaded; now tap Use this folder", Toast.LENGTH_SHORT).show()
+                    folderPicker.launch(deriveFolderInitialUri(context, it))
+                } else {
+                    Toast.makeText(context, "Preview screenshot updated", Toast.LENGTH_SHORT).show()
+                }
             } catch (_: Exception) {
                 Toast.makeText(context, "Failed to load screenshot preview", Toast.LENGTH_SHORT).show()
             }
@@ -394,10 +400,10 @@ fun ScreenshotCropperScreen() {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { previewPicker.launch(createImagePickerIntent("Select Screenshot")) }) {
-                        Text("Select Screenshot & Folder")
+                        Text(if (folderUriStr == null) "Select Screenshot & Folder" else "Change Preview")
                     }
-                    TextButton(onClick = { folderPicker.launch(null) }) {
-                        Text("Folder Only")
+                    TextButton(onClick = { folderPicker.launch(defaultScreenshotsFolderUri()) }) {
+                        Text(if (folderUriStr == null) "Folder Only" else "Change Folder")
                     }
                 }
             }
@@ -970,13 +976,49 @@ private fun deriveFolderInitialUri(context: Context, fileUri: Uri): Uri? {
             val docId = DocumentsContract.getDocumentId(fileUri)
             if (docId.contains("/")) {
                 val parentDocId = docId.substringBeforeLast("/")
-                DocumentsContract.buildDocumentUri(fileUri.authority, parentDocId)
-            } else {
-                null
+                return DocumentsContract.buildDocumentUri(fileUri.authority, parentDocId)
             }
-        } else {
-            null
         }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && fileUri.authority == MediaStore.AUTHORITY) {
+            context.contentResolver.query(
+                fileUri,
+                arrayOf(MediaStore.MediaColumns.RELATIVE_PATH),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                    val relPath = if (idx >= 0) cursor.getString(idx)?.trim('/') else null
+                    if (!relPath.isNullOrBlank()) {
+                        return DocumentsContract.buildDocumentUri(
+                            "com.android.externalstorage.documents",
+                            "primary:${relPath}"
+                        )
+                    }
+                }
+            }
+        }
+
+        defaultScreenshotsFolderUri()
+    } catch (_: Exception) {
+        defaultScreenshotsFolderUri()
+    }
+}
+
+private fun defaultScreenshotsFolderUri(): Uri? {
+    return try {
+        @Suppress("DEPRECATION")
+        val dcimScreenshots = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
+            "Screenshots"
+        )
+        val fallbackPath = if (dcimScreenshots.isDirectory) "DCIM/Screenshots" else "Pictures/Screenshots"
+        DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:${fallbackPath}"
+        )
     } catch (_: Exception) {
         null
     }
