@@ -2,8 +2,10 @@ package com.wscwm
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -156,6 +158,12 @@ fun ScreenshotCropperScreen() {
     var watermarkPosition by remember { mutableStateOf(savedWmPosition) }
     var watermarkXInput by remember { mutableStateOf(savedWmX.toString()) }
     var watermarkYInput by remember { mutableStateOf(savedWmY.toString()) }
+    var savedAddTimestamp by remember { mutableStateOf(prefs.getBoolean("add_timestamp", false)) }
+    var savedTimestampPosition by remember {
+        mutableStateOf(prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center")
+    }
+    var addTimestamp by remember { mutableStateOf(savedAddTimestamp) }
+    var timestampPosition by remember { mutableStateOf(savedTimestampPosition) }
 
     val isServiceRunning by ScreenshotWatcherService.isRunning.collectAsState()
     var removeWatermarkMargin by remember { mutableStateOf(prefs.getBoolean("remove_wm_margin", false)) }
@@ -171,6 +179,26 @@ fun ScreenshotCropperScreen() {
         }
         activityLifecycle.addObserver(lifecycleObserver)
         onDispose { activityLifecycle.removeObserver(lifecycleObserver) }
+    }
+
+    DisposableEffect(context) {
+        val exitReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                (context as? Activity)?.finishAndRemoveTask()
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            exitReceiver,
+            IntentFilter(ScreenshotWatcherService.BROADCAST_EXIT_APP),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose {
+            try {
+                context.unregisterReceiver(exitReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
     }
 
     val folderPicker = rememberLauncherForActivityResult(
@@ -374,6 +402,8 @@ fun ScreenshotCropperScreen() {
                             watermarkX = watermarkX,
                             watermarkY = watermarkY,
                             removeWatermarkMargin = removeWatermarkMargin,
+                            addTimestamp = addTimestamp,
+                            timestampPosition = timestampPosition,
                             cornerRadius = 12.dp,
                             modifier = Modifier
                                 .aspectRatio(aspect.coerceIn(0.3f, 3.0f))
@@ -478,11 +508,15 @@ fun ScreenshotCropperScreen() {
                 }
             }
 
-            val watermarkSummary = if (hasWatermark) {
-                "${watermarkName ?: "watermark.png"} · ${savedPositionLabel}"
-            } else {
-                "None (crops only)"
-            }
+            val savedTsLabel = if (savedTimestampPosition == "top-center") "Top Center" else "Bottom Center"
+            val watermarkSummary = buildList {
+                if (hasWatermark) {
+                    add("${watermarkName ?: "watermark.png"} · ${savedPositionLabel}")
+                }
+                if (savedAddTimestamp) {
+                    add("Timestamp · ${savedTsLabel}")
+                }
+            }.joinToString(" + ").ifEmpty { "None (crops only)" }
             CollapsibleGlassCard(
                 title = "Watermark (.PNG)",
                 summary = watermarkSummary,
@@ -609,6 +643,30 @@ fun ScreenshotCropperScreen() {
                     }
                 }
 
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                CircularToggleRow(
+                    title = "Add Timestamp",
+                    subtitle = "Monospace date & time (e.g. 11Dec26 09:26)",
+                    checked = addTimestamp,
+                    onCheckedChange = { addTimestamp = it }
+                )
+
+                if (addTimestamp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OrientationChip(
+                            label = "Top Center",
+                            selected = timestampPosition == "top-center",
+                            onClick = { timestampPosition = "top-center" }
+                        )
+                        OrientationChip(
+                            label = "Bottom Center",
+                            selected = timestampPosition == "bottom-center",
+                            onClick = { timestampPosition = "bottom-center" }
+                        )
+                    }
+                }
+
                 Button(
                     onClick = {
                         if (watermarkPosition == "custom") {
@@ -621,14 +679,24 @@ fun ScreenshotCropperScreen() {
                             savedWmX = xVal
                             savedWmY = yVal
                             savedWmPosition = watermarkPosition
+                            savedAddTimestamp = addTimestamp
+                            savedTimestampPosition = timestampPosition
                             prefs.edit()
                                 .putString("wm_position", watermarkPosition)
                                 .putInt("wm_x", xVal)
                                 .putInt("wm_y", yVal)
+                                .putBoolean("add_timestamp", addTimestamp)
+                                .putString("timestamp_position", timestampPosition)
                                 .apply()
                         } else {
                             savedWmPosition = watermarkPosition
-                            prefs.edit().putString("wm_position", watermarkPosition).apply()
+                            savedAddTimestamp = addTimestamp
+                            savedTimestampPosition = timestampPosition
+                            prefs.edit()
+                                .putString("wm_position", watermarkPosition)
+                                .putBoolean("add_timestamp", addTimestamp)
+                                .putString("timestamp_position", timestampPosition)
+                                .apply()
                         }
                         Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
                     },
@@ -818,7 +886,7 @@ fun ScreenshotCropperScreen() {
         }
 
         val monitorReady = folderUriStr != null && hasPermissions
-        val hasProcessingSetup = savedPortrait.hasAny || savedLandscape.hasAny || hasWatermark
+        val hasProcessingSetup = savedPortrait.hasAny || savedLandscape.hasAny || hasWatermark || savedAddTimestamp
 
         Surface(
             onClick = {
@@ -834,10 +902,11 @@ fun ScreenshotCropperScreen() {
                 } else if (!hasProcessingSetup) {
                     Toast.makeText(
                         context,
-                        "Set at least one trim value (and tap Save) or add a watermark first",
+                        "Set at least one trim value, watermark, or timestamp first",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
+                    intent.action = ScreenshotWatcherService.ACTION_START_AUTO_EDIT
                     ContextCompat.startForegroundService(context, intent)
                 }
             },
@@ -917,6 +986,8 @@ fun ScreenshotCropperScreen() {
             watermarkX = watermarkX,
             watermarkY = watermarkY,
             removeWatermarkMargin = removeWatermarkMargin,
+            addTimestamp = addTimestamp,
+            timestampPosition = timestampPosition,
             onDismiss = { showEnlargedPreview = false }
         )
     }

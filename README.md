@@ -2,7 +2,7 @@
 
 # Screenshot CWM
 
-**4.1.0 • weaked**  
+**4.1.2 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
@@ -11,7 +11,7 @@ Screenshot Crop, Watermark.
 [![Offline](https://img.shields.io/badge/Internet-Offline%20Only-348658.svg)](app/src/main/AndroidManifest.xml)
 [![Releases](https://img.shields.io/github/v/release/ur-weaked/wSCWM?include_prereleases&color=348658)](https://github.com/ur-weaked/wSCWM/releases)
 
-Automatically trim status bars and navigation bars from your screenshots, add an optional watermark, and copy the finished image to your clipboard—all 100% offline.
+Automatically trim status bars and navigation bars from your screenshots, add an optional watermark or timestamp, and copy the finished image to your clipboard—all 100% offline.
 
 > **Beta / Work in Progress:** This app is still in beta. Core features work offline day-to-day, and updates are released when fixes or improvements are needed.
 
@@ -31,10 +31,10 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 ## What It Does
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
 - **Instant back-to-back captures:** Each new screenshot is processed right away as soon as it finishes saving (if multiple finish in the same instant, only the newest one is processed).
-- **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark and copying it.
-- **Optional PNG watermark:** Place any transparent PNG logo in a corner (with or without an edge margin), in the center, or at your own custom X/Y position.
+- **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark or timestamp and copying it.
+- **Optional PNG watermark & timestamp:** Place any transparent PNG logo in a corner (with or without an edge margin), in the center, or at your own custom X/Y position, and optionally stamp a small monospace `ddMMMyy HH:mm` date & time at **Top Center** or **Bottom Center**.
 - **Ready to paste + confirmation sound:** Copies the finished screenshot straight to your clipboard and plays a short sound by default when ready.
-- **Easy notification controls:** Tap the active notification anytime to jump back into the app, or tap **Stop** right from the notification shade when you're done.
+- **Stop, Start & Exit notification controls:** Tap the active notification anytime to open the app, tap **Stop** to pause monitoring without dismissing the notification (flipping it to **Start**), or tap **Exit** to stop the watcher and close the app cleanly.
 - **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
 
 ## How to Use
@@ -44,8 +44,8 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
    Open **Screenshot Folder**, pick a fullscreen screenshot for the top live preview, and connect your Screenshots folder.
 3. **Set crop settings**  
    Open **Crop Trim (4 Edges)**, set how much you want to trim from each side for Portrait and Landscape screenshots, then tap **Save**.
-4. **Add a watermark**  
-   You may add a watermark by opening **Watermark (.PNG)**, picking a PNG watermark, choosing its position, and tapping **Save**.
+4. **Add a watermark or timestamp**  
+   Open **Watermark (.PNG)** to pick a PNG watermark and/or toggle **Add Timestamp** (**Top Center** or **Bottom Center**), then tap **Save**.
 
 Tap **Start Auto-Edit** at the bottom when you're ready.
 
@@ -53,7 +53,7 @@ Tap **Start Auto-Edit** at the bottom when you're ready.
 
 ## Advanced Options
 Open **Advanced Options** for extra customization:
-- **Remove Watermark Margin:** Places corner preset watermarks flush against the cropped edge (works on both standard and long scrolling screenshots).
+- **Remove Watermark Margin:** Places corner preset watermarks and timestamps flush against the cropped edge (works on both standard and long scrolling screenshots).
 - **Play a sound after image is copied:** Enabled by default to chime after copying; automatically stays silent when your phone is on Silent or Vibrate.
 - **Set Custom Screen Size:** Your phone's resolution is auto-detected by default so captures smaller than your screen skip cropping while fullscreen and long scrolling captures get cropped. Expand this section only if you want to set a custom width and height manually.
 
@@ -61,7 +61,7 @@ Open **Advanced Options** for extra customization:
 | Permission | Why it is needed |
 | --- | --- |
 | **Photos & Media (Storage)** | Notices when a new screenshot finishes saving so it can be processed |
-| **Notifications** | Keeps Auto-Edit active and gives you a quick **Stop** button and tap-to-open shortcut |
+| **Notifications** | Keeps Auto-Edit active and gives you **Stop / Start**, **Exit**, and tap-to-open controls |
 | **Screenshots Folder Access** | Saves the cropped/watermarked image back into the folder you choose |
 | **Internet** | **Not used** — this app has no internet permission and never goes online |
 

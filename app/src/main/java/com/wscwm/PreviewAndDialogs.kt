@@ -1,5 +1,7 @@
 package com.wscwm
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -42,7 +46,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,10 +76,13 @@ internal fun PreviewCanvasBox(
     watermarkX: Int,
     watermarkY: Int,
     removeWatermarkMargin: Boolean = false,
+    addTimestamp: Boolean = false,
+    timestampPosition: String = "bottom-center",
     cornerRadius: Dp = 12.dp,
     modifier: Modifier = Modifier
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
+    val density = LocalDensity.current.density
     Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (previewBitmap != null) {
             Image(
@@ -164,6 +175,8 @@ internal fun PreviewCanvasBox(
                 style = Stroke(width = borderStrokePx)
             )
 
+            val canvasScaleX = keptW / cropPlan.width.toFloat()
+            val canvasScaleY = keptH / cropPlan.height.toFloat()
             val wm = watermarkPreview
             if (hasWatermark && wm != null) {
                 val placement = ImageProcessor.planWatermark(
@@ -176,8 +189,6 @@ internal fun PreviewCanvasBox(
                     customY = watermarkY,
                     removeMargin = removeWatermarkMargin
                 )
-                val canvasScaleX = keptW / cropPlan.width.toFloat()
-                val canvasScaleY = keptH / cropPlan.height.toFloat()
                 drawImage(
                     image = wm,
                     dstOffset = IntOffset(
@@ -189,6 +200,22 @@ internal fun PreviewCanvasBox(
                         (placement.height * canvasScaleY).toInt().coerceAtLeast(1)
                     )
                 )
+            }
+            if (addTimestamp) {
+                val tsScale = min(canvasScaleX, canvasScaleY)
+                drawIntoCanvas { canvas ->
+                    ImageProcessor.drawTimestamp(
+                        canvas = canvas.nativeCanvas,
+                        originX = leftPx,
+                        originY = topPx,
+                        cropW = keptW,
+                        cropH = keptH,
+                        density = density,
+                        position = timestampPosition,
+                        removeMargin = removeWatermarkMargin,
+                        scaleFactor = tsScale
+                    )
+                }
             }
         }
     }
@@ -208,6 +235,8 @@ internal fun EnlargedPreviewDialog(
     watermarkX: Int,
     watermarkY: Int,
     removeWatermarkMargin: Boolean = false,
+    addTimestamp: Boolean = false,
+    timestampPosition: String = "bottom-center",
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -266,6 +295,8 @@ internal fun EnlargedPreviewDialog(
                         watermarkX = watermarkX,
                         watermarkY = watermarkY,
                         removeWatermarkMargin = removeWatermarkMargin,
+                        addTimestamp = addTimestamp,
+                        timestampPosition = timestampPosition,
                         cornerRadius = 16.dp,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -323,6 +354,7 @@ internal fun InfoDialog(
             fontWeight = FontWeight.SemiBold
         )
         if (section == "info") {
+            val context = LocalContext.current
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "${appVersionName} • weaked",
@@ -336,9 +368,50 @@ internal fun InfoDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Open-source, 100% offline and no unnecessary permissions. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark, and copies the image to your clipboard.",
+                    text = "Open-source, 100% offline and no unnecessary permissions. Automatically detects and trims fullscreen & long screenshots, applies an optional PNG watermark or timestamp, and copies the image to your clipboard.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                Text(
+                    text = "Get releases on GitHub or track via Obtainium",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/ur-weaked/wSCWM/releases")
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("GitHub Releases", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.wscwm%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fur-weaked%252FwSCWM%2522%252C%2522author%2522%253A%2522ur-weaked%2522%252C%2522name%2522%253A%2522Screenshot%2520CWM%2522%257D")
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Add to Obtainium", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
             }
         } else {
             Column(
@@ -361,7 +434,7 @@ internal fun InfoDialog(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("4. Add a watermark", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("You may add a watermark by picking a .PNG watermark, choose its position, and tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("You may add a .PNG watermark or enable Add Timestamp, choose its position, and tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("Tap Start Auto-Edit at the bottom when you're ready.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 Text("Tip: Set App Battery Usage to Unrestricted in Android Settings so Auto-Edit stays active.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
