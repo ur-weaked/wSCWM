@@ -3,6 +3,12 @@
 > **Status: (Work in Progress)**  
 > Screenshot CWM is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
 
+## 4.1.2 (work in progress)
+**Added & Improved**
+- Added an **Add Timestamp** circular checkbox and **Top Center** / **Bottom Center** position chips inside **Watermark (.PNG)**, rendering `ddMMMyy HH:mm` in compact 10dp monospace white text with a subtle black shadow across Live Preview, Enlarged Preview, and exported screenshots.
+- Updated the ongoing Auto-Edit notification with **Stop / Start** and **Exit** actions: tapping **Stop** pauses monitoring without dismissing the notification (switching to **Start**), while **Exit** stops Auto-Edit and closes the app cleanly.
+- Added zero-permission **GitHub Releases** and **Add to Obtainium** links inside the App Info dialog.
+
 ## 4.1.0 (work in progress)
 **Added & Changed**
 - Added collapsible **Advanced Options** containing circular checkboxes for **Remove Watermark Margin** (flush corner presets) and **Play a sound after image is copied** (enabled by default), plus an expandable **Set Custom Screen Size** section.

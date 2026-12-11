@@ -7,6 +7,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
@@ -16,6 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -148,6 +153,55 @@ object ImageProcessor {
         return WatermarkPlacement(x, y, outW, outH)
     }
 
+    fun formatTimestampText(timestampMs: Long = System.currentTimeMillis()): String {
+        val formatter = SimpleDateFormat("ddMMMyy HH:mm", Locale.US)
+        return formatter.format(Date(timestampMs))
+    }
+
+    fun drawTimestamp(
+        canvas: Canvas,
+        originX: Float,
+        originY: Float,
+        cropW: Float,
+        cropH: Float,
+        density: Float,
+        position: String = "bottom-center",
+        removeMargin: Boolean = false,
+        scaleFactor: Float = 1f,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        val label = formatTimestampText(timestampMs)
+        val margin = (if (removeMargin) 0f else 24f) * scaleFactor
+        val safeDensity = density.coerceAtLeast(1f)
+        var textSizePx = (10f * safeDensity * scaleFactor).coerceAtLeast(4f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+            textSize = textSizePx
+        }
+        val bounds = Rect()
+        paint.getTextBounds(label, 0, label.length, bounds)
+        val maxAvailW = max(cropW * 0.85f, cropW - margin * 2f).coerceAtLeast(1f)
+        if (bounds.width() > maxAvailW && bounds.width() > 0) {
+            textSizePx = (textSizePx * (maxAvailW / bounds.width().toFloat())).coerceAtLeast(4f)
+            paint.textSize = textSizePx
+            paint.getTextBounds(label, 0, label.length, bounds)
+        }
+        val shadowBlur = (4f * scaleFactor).coerceAtLeast(1f)
+        val shadowDy = (1.5f * scaleFactor).coerceAtLeast(0.5f)
+        paint.setShadowLayer(shadowBlur, 0f, shadowDy, android.graphics.Color.argb(224, 0, 0, 0))
+        val centerX = originX + cropW / 2f
+        val drawY = if (position == "top-center") {
+            val targetTop = originY + min(margin, max(0f, cropH - bounds.height().toFloat()))
+            targetTop - bounds.top
+        } else {
+            val targetBottom = originY + max(bounds.height().toFloat(), cropH - margin)
+            targetBottom - bounds.bottom
+        }
+        canvas.drawText(label, centerX, drawY, paint)
+    }
+
     suspend fun processAndOverwrite(
         context: Context,
         targetFileUri: Uri,
@@ -159,7 +213,9 @@ object ImageProcessor {
         watermarkPosition: String = "bottom-right",
         watermarkX: Int = 24,
         watermarkY: Int = 24,
-        removeWatermarkMargin: Boolean = false
+        removeWatermarkMargin: Boolean = false,
+        addTimestamp: Boolean = false,
+        timestampPosition: String = "bottom-center"
     ): ProcessOutcome = withContext(Dispatchers.IO) {
         var original: Bitmap? = null
         var cropped: Bitmap? = null
@@ -225,6 +281,19 @@ object ImageProcessor {
                     }
                     canvas.drawBitmap(finalWm, placement.x, placement.y, Paint(Paint.ANTI_ALIAS_FLAG))
                 }
+            }
+
+            if (addTimestamp) {
+                drawTimestamp(
+                    canvas = canvas,
+                    originX = 0f,
+                    originY = 0f,
+                    cropW = plan.width.toFloat(),
+                    cropH = plan.height.toFloat(),
+                    density = context.resources.displayMetrics.density,
+                    position = timestampPosition,
+                    removeMargin = removeWatermarkMargin
+                )
             }
 
             context.contentResolver.openOutputStream(targetFileUri, "wt")?.use { output ->

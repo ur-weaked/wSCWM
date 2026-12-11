@@ -10,5 +10,6 @@ Features:
 - Automatic crop bypass for partial captures smaller than your screen size (auto-detected or customizable under Advanced Options) while still applying watermarks and clipboard copy.
 - Live alignment preview on your real screenshots before starting Auto-Edit.
 - PNG watermark overlay supporting Top Left, Top Right, Center, Bottom Left, Bottom Right (with optional zero-margin corner placement), and Custom X/Y coordinates with automatic 30% max scaling.
+- Optional monospace timestamp overlay (ddMMMyy HH:mm) at Top Center or Bottom Center.
 - Confirmation sound when an image is copied (enabled by default; respects phone Silent/Vibrate mode).
-- Helpful ongoing notification with tap-to-open and a quick Stop button.
+- Ongoing notification with tap-to-open, Stop/Start pause-resume controls, and Exit.

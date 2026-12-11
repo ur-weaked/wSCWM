@@ -42,7 +42,10 @@ import java.util.Collections
 class ScreenshotWatcherService : Service() {
 
     companion object {
+        const val ACTION_START_AUTO_EDIT = "com.wscwm.ACTION_START_AUTO_EDIT"
         const val ACTION_STOP_AUTO_EDIT = "com.wscwm.ACTION_STOP_AUTO_EDIT"
+        const val ACTION_EXIT_APP = "com.wscwm.ACTION_EXIT_APP"
+        const val BROADCAST_EXIT_APP = "com.wscwm.BROADCAST_EXIT_APP"
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
     }
@@ -71,13 +74,22 @@ class ScreenshotWatcherService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP_AUTO_EDIT) {
+        if (intent?.action == ACTION_EXIT_APP) {
+            _isRunning.value = false
+            unregisterObserver()
+            sendBroadcast(Intent(BROADCAST_EXIT_APP).setPackage(packageName))
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         createNotificationChannel()
-        startForeground(1001, createNotification())
+        if (intent?.action == ACTION_STOP_AUTO_EDIT) {
+            _isRunning.value = false
+            unregisterObserver()
+            startForeground(1001, createNotification(watching = false))
+            return START_STICKY
+        }
+        startForeground(1001, createNotification(watching = true))
         if (!_isRunning.value) {
             watcherStartedAtSec = System.currentTimeMillis() / 1000L
         }
@@ -116,7 +128,15 @@ class ScreenshotWatcherService : Service() {
         )
     }
 
+    private fun unregisterObserver() {
+        observer?.let {
+            contentResolver.unregisterContentObserver(it)
+            observer = null
+        }
+    }
+
     private suspend fun handleMediaStoreChange() {
+        if (!_isRunning.value) return
         val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         val treeUriStr = prefs.getString("tree_uri", null) ?: return
         val (detectedW, detectedH) = ImageProcessor.getDeviceScreenSize(this)
@@ -130,6 +150,8 @@ class ScreenshotWatcherService : Service() {
         val wmX = prefs.getInt("wm_x", 24).coerceAtLeast(0)
         val wmY = prefs.getInt("wm_y", 24).coerceAtLeast(0)
         val removeWmMargin = prefs.getBoolean("remove_wm_margin", false)
+        val addTimestamp = prefs.getBoolean("add_timestamp", false)
+        val timestampPosition = prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center"
         val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", true)
         val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
 
@@ -239,7 +261,9 @@ class ScreenshotWatcherService : Service() {
                 watermarkPosition = wmPosition,
                 watermarkX = wmX,
                 watermarkY = wmY,
-                removeWatermarkMargin = removeWmMargin
+                removeWatermarkMargin = removeWmMargin,
+                addTimestamp = addTimestamp,
+                timestampPosition = timestampPosition
             )
 
             if (outcome.success) {
@@ -354,7 +378,7 @@ class ScreenshotWatcherService : Service() {
         }
     }
 
-    private fun createNotification(): Notification {
+    private fun createNotification(watching: Boolean): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -364,23 +388,42 @@ class ScreenshotWatcherService : Service() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val stopIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
-            action = ACTION_STOP_AUTO_EDIT
+        val toggleIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+            action = if (watching) ACTION_STOP_AUTO_EDIT else ACTION_START_AUTO_EDIT
         }
-        val stopPendingIntent = PendingIntent.getService(
+        val togglePendingIntent = if (watching) {
+            PendingIntent.getService(
+                this,
+                1,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getForegroundService(
+                this,
+                3,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        val exitIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+            action = ACTION_EXIT_APP
+        }
+        val exitPendingIntent = PendingIntent.getService(
             this,
-            1,
-            stopIntent,
+            2,
+            exitIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
-            .setContentText("Ready for a new screenshot.")
+            .setContentText(if (watching) "Ready for a new screenshot." else "Auto-Edit stopped.")
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
             .setContentIntent(openPendingIntent)
-            .addAction(0, "Stop", stopPendingIntent)
+            .addAction(0, if (watching) "Stop" else "Start", togglePendingIntent)
+            .addAction(0, "Exit", exitPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .build()
@@ -390,7 +433,7 @@ class ScreenshotWatcherService : Service() {
         super.onDestroy()
         _isRunning.value = false
         scanSignals.close()
-        observer?.let { contentResolver.unregisterContentObserver(it) }
+        unregisterObserver()
         handlerThread?.quitSafely()
         serviceScope.cancel()
     }
