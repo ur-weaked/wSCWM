@@ -7,6 +7,7 @@
 **Added & Improved**
 - Added an **Add Timestamp** circular checkbox and **Top Center** / **Bottom Center** position chips inside **Watermark (.PNG)**, rendering `ddMMMyy HH:mm` in compact 10dp monospace white text with a subtle black shadow across Live Preview, Enlarged Preview, and exported screenshots.
 - Updated the ongoing Auto-Edit notification with **Stop / Start** and **Exit** actions: tapping **Stop** pauses monitoring without dismissing the notification (switching to **Start**), while **Exit** stops Auto-Edit and closes the app cleanly.
+- Added inline **"Unsaved ..."** status notes next to each **Save** button (**Crop Trim**, **Watermark**, and **Custom Screen Size**) so unapplied edits are immediately clear.
 - Added zero-permission **GitHub Releases** and **Add to Obtainium** links inside the App Info dialog.
 
 ## 4.1.0 (work in progress)

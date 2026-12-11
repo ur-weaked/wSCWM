@@ -2,5 +2,5 @@
 
 Added & Improved
 - Added an optional Add Timestamp toggle (monospace white text with black shadow, Top Center or Bottom Center) inside Watermark (.PNG) and Live Preview.
-- Updated the Auto-Edit notification: Stop pauses monitoring while keeping the notification visible with Start and Exit actions; Exit closes both service and app cleanly.
-- Added GitHub Releases and Obtainium links inside the App Info dialog.
+- Updated the Auto-Edit notification with Stop/Start (keeps notification visible while paused) and Exit actions.
+- Added inline "Unsaved" notes next to Save buttons, plus GitHub Releases and Obtainium links in App Info.
