@@ -315,6 +315,53 @@ fun ScreenshotCropperScreen() {
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val unsavedNoteColor = if (isSystemInDarkTheme()) Color(0xFFFBBF24) else Color(0xFFB45309)
+
+    val activeUnsavedTrim = if (isEditingLandscape) {
+        landscapeInputs.toTrimInsets() != savedLandscape
+    } else {
+        portraitInputs.toTrimInsets() != savedPortrait
+    }
+    val otherUnsavedTrim = if (isEditingLandscape) {
+        portraitInputs.toTrimInsets() != savedPortrait
+    } else {
+        landscapeInputs.toTrimInsets() != savedLandscape
+    }
+    val hasUnsavedTrim = activeUnsavedTrim || otherUnsavedTrim
+    val trimStatusText = when {
+        activeUnsavedTrim -> "Unsaved ${editingOrientation} trim"
+        otherUnsavedTrim -> "Unsaved ${if (isEditingLandscape) "portrait" else "landscape"} trim"
+        else -> "Saved (${editingOrientation})"
+    }
+
+    val hasUnsavedWmCustom = watermarkPosition == "custom" && (
+        watermarkXInput.toIntOrNull() != savedWmX ||
+        watermarkYInput.toIntOrNull() != savedWmY
+    )
+    val hasUnsavedTsPos = (addTimestamp || savedAddTimestamp) && timestampPosition != savedTimestampPosition
+    val hasUnsavedWatermark =
+        watermarkPosition != savedWmPosition ||
+        hasUnsavedWmCustom ||
+        addTimestamp != savedAddTimestamp ||
+        hasUnsavedTsPos
+    val watermarkStatusText = if (hasUnsavedWatermark) {
+        "Unsaved watermark settings"
+    } else {
+        buildString {
+            append("Saved: ")
+            append(savedPositionLabel)
+            if (savedAddTimestamp) {
+                append(" · Timestamp")
+            }
+        }
+    }
+
+    val hasUnsavedScreen = refWInput.toIntOrNull() != savedRefW || refHInput.toIntOrNull() != savedRefH
+    val screenStatusText = if (hasUnsavedScreen) {
+        "Unsaved screen size"
+    } else {
+        "Saved: ${savedRefW} × ${savedRefH} px"
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -488,23 +535,37 @@ fun ScreenshotCropperScreen() {
                     )
                 }
 
-                Button(
-                    onClick = {
-                        val nextPortrait = portraitInputs.toTrimInsets()
-                        val nextLandscape = landscapeInputs.toTrimInsets()
-                        if (nextPortrait == null || nextLandscape == null) {
-                            Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
-                        } else {
-                            savedPortrait = nextPortrait
-                            savedLandscape = nextLandscape
-                            prefs.writeTrim("p", nextPortrait)
-                            prefs.writeTrim("l", nextLandscape)
-                            Toast.makeText(context, "Trim settings saved", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.End)
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Save")
+                    Text(
+                        text = trimStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (hasUnsavedTrim) FontWeight.Medium else FontWeight.Normal,
+                        color = if (hasUnsavedTrim) unsavedNoteColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp)
+                    )
+                    Button(
+                        onClick = {
+                            val nextPortrait = portraitInputs.toTrimInsets()
+                            val nextLandscape = landscapeInputs.toTrimInsets()
+                            if (nextPortrait == null || nextLandscape == null) {
+                                Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
+                            } else {
+                                savedPortrait = nextPortrait
+                                savedLandscape = nextLandscape
+                                prefs.writeTrim("p", nextPortrait)
+                                prefs.writeTrim("l", nextLandscape)
+                                Toast.makeText(context, "Trim settings saved", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Text("Save")
+                    }
                 }
             }
 
@@ -667,42 +728,56 @@ fun ScreenshotCropperScreen() {
                     }
                 }
 
-                Button(
-                    onClick = {
-                        if (watermarkPosition == "custom") {
-                            val xVal = watermarkXInput.toIntOrNull()?.takeIf { it >= 0 }
-                            val yVal = watermarkYInput.toIntOrNull()?.takeIf { it >= 0 }
-                            if (xVal == null || yVal == null) {
-                                Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
-                                return@Button
-                            }
-                            savedWmX = xVal
-                            savedWmY = yVal
-                            savedWmPosition = watermarkPosition
-                            savedAddTimestamp = addTimestamp
-                            savedTimestampPosition = timestampPosition
-                            prefs.edit()
-                                .putString("wm_position", watermarkPosition)
-                                .putInt("wm_x", xVal)
-                                .putInt("wm_y", yVal)
-                                .putBoolean("add_timestamp", addTimestamp)
-                                .putString("timestamp_position", timestampPosition)
-                                .apply()
-                        } else {
-                            savedWmPosition = watermarkPosition
-                            savedAddTimestamp = addTimestamp
-                            savedTimestampPosition = timestampPosition
-                            prefs.edit()
-                                .putString("wm_position", watermarkPosition)
-                                .putBoolean("add_timestamp", addTimestamp)
-                                .putString("timestamp_position", timestampPosition)
-                                .apply()
-                        }
-                        Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.align(Alignment.End)
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Save")
+                    Text(
+                        text = watermarkStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (hasUnsavedWatermark) FontWeight.Medium else FontWeight.Normal,
+                        color = if (hasUnsavedWatermark) unsavedNoteColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp)
+                    )
+                    Button(
+                        onClick = {
+                            if (watermarkPosition == "custom") {
+                                val xVal = watermarkXInput.toIntOrNull()?.takeIf { it >= 0 }
+                                val yVal = watermarkYInput.toIntOrNull()?.takeIf { it >= 0 }
+                                if (xVal == null || yVal == null) {
+                                    Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
+                                savedWmX = xVal
+                                savedWmY = yVal
+                                savedWmPosition = watermarkPosition
+                                savedAddTimestamp = addTimestamp
+                                savedTimestampPosition = timestampPosition
+                                prefs.edit()
+                                    .putString("wm_position", watermarkPosition)
+                                    .putInt("wm_x", xVal)
+                                    .putInt("wm_y", yVal)
+                                    .putBoolean("add_timestamp", addTimestamp)
+                                    .putString("timestamp_position", timestampPosition)
+                                    .apply()
+                            } else {
+                                savedWmPosition = watermarkPosition
+                                savedAddTimestamp = addTimestamp
+                                savedTimestampPosition = timestampPosition
+                                prefs.edit()
+                                    .putString("wm_position", watermarkPosition)
+                                    .putBoolean("add_timestamp", addTimestamp)
+                                    .putString("timestamp_position", timestampPosition)
+                                    .apply()
+                            }
+                            Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Text("Save")
+                    }
                 }
             }
 
@@ -812,25 +887,39 @@ fun ScreenshotCropperScreen() {
                             )
                         }
 
-                        Button(
-                            onClick = {
-                                val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
-                                val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
-                                if (rwVal == null || rhVal == null) {
-                                    Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    savedRefW = rwVal
-                                    savedRefH = rhVal
-                                    prefs.edit()
-                                        .putInt("ref_screen_w", rwVal)
-                                        .putInt("ref_screen_h", rhVal)
-                                        .apply()
-                                    Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.align(Alignment.End)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Save")
+                            Text(
+                                text = screenStatusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = if (hasUnsavedScreen) FontWeight.Medium else FontWeight.Normal,
+                                color = if (hasUnsavedScreen) unsavedNoteColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 10.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
+                                    val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
+                                    if (rwVal == null || rhVal == null) {
+                                        Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        savedRefW = rwVal
+                                        savedRefH = rhVal
+                                        prefs.edit()
+                                            .putInt("ref_screen_w", rwVal)
+                                            .putInt("ref_screen_h", rhVal)
+                                            .apply()
+                                        Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            ) {
+                                Text("Save")
+                            }
                         }
                     }
                 }
