@@ -1,14 +1,18 @@
 # Changelog
 
-> **Status: (Work in Progress)**  
-> Screenshot CWM is still a work in progress. Core cropping, watermarking, and offline clipboard copying work day-to-day, and updates are published when fixes or improvements are needed.
+## 4.2.0
+**Added & Improved**
+- **Text Watermark & Repeating Tile:** Renamed **Watermark (.PNG)** to **Watermark** with independent hot-swappable **None | Image | Text** modes and targeted **Clear** confirmations.
+- **Pop-up Text Watermark Editor:** Rounded glass dialog with pinned Light/Dark split preview strip, single-line 12-character input, 6 preset colors, **Shadow** & **Outline** toggles, **Size** & **Opacity** sliders, and **Single** or rotated **Repeating** layout with **Rotation** and **Spacing**.
+- **Integrated Timestamp:** When **Text** watermark mode and **Add Timestamp** are both active, appends `• ddMMMyy HH:mm` directly onto the watermark text and hides Top/Bottom Center chips.
+- **Unsaved Settings Guards:** Surfaced amber `Unsaved · ...` summaries on collapsed cards (and **Set Custom Screen Size**), highlighted unsaved **Save** buttons, and added an **Unsaved Settings** (**Save & Start** / **Discard & Start** / **Cancel**) prompt on **Start Auto-Edit**.
 
 ## 4.1.2 (work in progress)
 **Added & Improved**
 - Added an **Add Timestamp** circular checkbox and **Top Center** / **Bottom Center** position chips inside **Watermark (.PNG)**, rendering `ddMMMyy HH:mm` in compact 10dp monospace white text with a subtle black shadow across Live Preview, Enlarged Preview, and exported screenshots.
 - Updated the ongoing Auto-Edit notification with **Stop / Start** and **Exit** actions: tapping **Stop** pauses monitoring without dismissing the notification (switching to **Start**), while **Exit** stops Auto-Edit and closes the app cleanly.
 - Added inline **"Unsaved ..."** status notes next to each **Save** button (**Crop Trim**, **Watermark**, and **Custom Screen Size**) so unapplied edits are immediately clear.
-- Added zero-permission **GitHub Releases** and **Add to Obtainium** links inside the App Info dialog.
+- Updated the App Info dialog with a **"Get updates"** section featuring **Get it on GitHub** and **Get it on Obtainium** badges.
 
 ## 4.1.0 (work in progress)
 **Added & Changed**

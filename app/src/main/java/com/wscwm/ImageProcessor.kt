@@ -21,8 +21,11 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class TrimInsets(
     val top: Int = 0,
@@ -49,6 +52,21 @@ data class WatermarkPlacement(
     val height: Int
 )
 
+data class TextWatermarkConfig(
+    val text: String = "",
+    val colorHex: String = "#FFFFFF",
+    val shadow: Boolean = true,
+    val outline: Boolean = false,
+    val sizeDp: Int = 14,
+    val opacity: Float = 0.85f,
+    val layout: String = "single",
+    val rotationDeg: Int = -30,
+    val spacingDp: Int = 72
+) {
+    val hasText: Boolean
+        get() = text.trim().isNotEmpty()
+}
+
 data class ProcessOutcome(
     val success: Boolean,
     val cropBypassed: Boolean = false
@@ -70,7 +88,88 @@ fun SharedPreferences.writeTrim(prefix: String, trim: TrimInsets) {
         .apply()
 }
 
+fun SharedPreferences.readWatermarkMode(hasImageFile: Boolean): String {
+    val raw = getString("wm_mode", null)
+    return when (raw) {
+        "none", "image", "text" -> raw
+        else -> if (hasImageFile) "image" else "none"
+    }
+}
+
+fun SharedPreferences.readTextWatermark(): TextWatermarkConfig = TextWatermarkConfig(
+    text = ImageProcessor.sanitizeWatermarkText(getString("text_wm_text", "") ?: ""),
+    colorHex = getString("text_wm_color", "#FFFFFF") ?: "#FFFFFF",
+    shadow = getBoolean("text_wm_shadow", true),
+    outline = getBoolean("text_wm_outline", false),
+    sizeDp = getInt("text_wm_size", 14).coerceIn(10, 36),
+    opacity = getFloat("text_wm_opacity", 0.85f).coerceIn(0.15f, 1.0f),
+    layout = if (getString("text_wm_layout", "single") == "repeating") "repeating" else "single",
+    rotationDeg = getInt("text_wm_rotation", -30).coerceIn(-45, 45),
+    spacingDp = getInt("text_wm_spacing", 72).coerceIn(32, 160)
+)
+
+fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
+    val clean = ImageProcessor.sanitizeWatermarkText(config.text).trim()
+    edit()
+        .putString("text_wm_text", clean)
+        .putString("text_wm_color", config.colorHex)
+        .putBoolean("text_wm_shadow", config.shadow)
+        .putBoolean("text_wm_outline", config.outline)
+        .putInt("text_wm_size", config.sizeDp.coerceIn(10, 36))
+        .putFloat("text_wm_opacity", config.opacity.coerceIn(0.15f, 1.0f))
+        .putString("text_wm_layout", if (config.layout == "repeating") "repeating" else "single")
+        .putInt("text_wm_rotation", config.rotationDeg.coerceIn(-45, 45))
+        .putInt("text_wm_spacing", config.spacingDp.coerceIn(32, 160))
+        .apply()
+}
+
 object ImageProcessor {
+
+    const val TEXT_WATERMARK_MAX_LENGTH = 12
+
+    val TEXT_WATERMARK_COLORS = listOf(
+        "White" to "#FFFFFF",
+        "Black" to "#111827",
+        "Gray" to "#94A3B8",
+        "Emerald" to "#348658",
+        "Red" to "#EF4444",
+        "Blue" to "#3B82F6"
+    )
+
+    fun sanitizeWatermarkText(raw: String): String =
+        raw.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").take(TEXT_WATERMARK_MAX_LENGTH)
+
+    fun buildTextWatermarkLabel(
+        text: String,
+        addTimestamp: Boolean,
+        timestampMs: Long = System.currentTimeMillis()
+    ): String {
+        val clean = sanitizeWatermarkText(text).trim()
+        if (!addTimestamp) return clean
+        val ts = formatTimestampText(timestampMs)
+        return if (clean.isNotEmpty()) "${clean} • ${ts}" else ts
+    }
+
+    fun parseTextColorInt(colorHex: String): Int {
+        return try {
+            android.graphics.Color.parseColor(colorHex)
+        } catch (_: Exception) {
+            android.graphics.Color.WHITE
+        }
+    }
+
+    private fun resolveOutlineColorInt(colorInt: Int): Int {
+        val lum = (
+            0.299f * android.graphics.Color.red(colorInt) +
+            0.587f * android.graphics.Color.green(colorInt) +
+            0.114f * android.graphics.Color.blue(colorInt)
+        ) / 255f
+        return if (lum < 0.25f) {
+            android.graphics.Color.argb(230, 255, 255, 255)
+        } else {
+            android.graphics.Color.argb(230, 0, 0, 0)
+        }
+    }
 
     fun getDeviceScreenSize(context: Context): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && context is Activity) {
@@ -123,6 +222,28 @@ object ImageProcessor {
         return CropPlan(bypassCrop = false, left = left, top = top, width = width, height = height)
     }
 
+    fun planPositionBox(
+        cropW: Int,
+        cropH: Int,
+        boxW: Int,
+        boxH: Int,
+        position: String,
+        customX: Int,
+        customY: Int,
+        margin: Float
+    ): Pair<Float, Float> {
+        val maxX = (cropW - boxW).toFloat().coerceAtLeast(0f)
+        val maxY = (cropH - boxH).toFloat().coerceAtLeast(0f)
+        return when (position) {
+            "top-left" -> min(margin, maxX) to min(margin, maxY)
+            "top-right" -> (cropW - boxW - margin).coerceAtLeast(0f) to min(margin, maxY)
+            "center" -> ((cropW - boxW) / 2f).coerceAtLeast(0f) to ((cropH - boxH) / 2f).coerceAtLeast(0f)
+            "bottom-left" -> min(margin, maxX) to (cropH - boxH - margin).coerceAtLeast(0f)
+            "custom" -> customX.coerceAtLeast(0).toFloat().coerceIn(0f, maxX) to customY.coerceAtLeast(0).toFloat().coerceIn(0f, maxY)
+            else -> (cropW - boxW - margin).coerceAtLeast(0f) to (cropH - boxH - margin).coerceAtLeast(0f)
+        }
+    }
+
     fun planWatermark(
         cropW: Int,
         cropH: Int,
@@ -139,17 +260,16 @@ object ImageProcessor {
         val outW = (safeW * scale).toInt().coerceAtLeast(1)
         val outH = (safeH * scale).toInt().coerceAtLeast(1)
         val margin = if (removeMargin) 0f else 24f
-        val maxX = (cropW - outW).toFloat().coerceAtLeast(0f)
-        val maxY = (cropH - outH).toFloat().coerceAtLeast(0f)
-
-        val (x, y) = when (position) {
-            "top-left" -> min(margin, maxX) to min(margin, maxY)
-            "top-right" -> (cropW - outW - margin).coerceAtLeast(0f) to min(margin, maxY)
-            "center" -> ((cropW - outW) / 2f).coerceAtLeast(0f) to ((cropH - outH) / 2f).coerceAtLeast(0f)
-            "bottom-left" -> min(margin, maxX) to (cropH - outH - margin).coerceAtLeast(0f)
-            "custom" -> customX.coerceAtLeast(0).toFloat().coerceIn(0f, maxX) to customY.coerceAtLeast(0).toFloat().coerceIn(0f, maxY)
-            else -> (cropW - outW - margin).coerceAtLeast(0f) to (cropH - outH - margin).coerceAtLeast(0f)
-        }
+        val (x, y) = planPositionBox(
+            cropW = cropW,
+            cropH = cropH,
+            boxW = outW,
+            boxH = outH,
+            position = position,
+            customX = customX,
+            customY = customY,
+            margin = margin
+        )
         return WatermarkPlacement(x, y, outW, outH)
     }
 
@@ -202,6 +322,166 @@ object ImageProcessor {
         canvas.drawText(label, centerX, drawY, paint)
     }
 
+    private class PreparedTextPaint(
+        val baselineOffset: Float,
+        val outlinePaint: Paint?,
+        val fillPaint: Paint
+    )
+
+    private fun prepareTextPaint(
+        textSizePx: Float,
+        config: TextWatermarkConfig
+    ): PreparedTextPaint {
+        val alphaInt = (config.opacity.coerceIn(0.1f, 1.0f) * 255f).roundToInt().coerceIn(20, 255)
+        val fillColorInt = parseTextColorInt(config.colorHex)
+        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            textSize = textSizePx
+        }
+        val fm = basePaint.fontMetrics
+        val baselineOffset = -(fm.ascent + fm.descent) / 2f
+
+        if (config.shadow) {
+            val shadowBlur = max(1.5f, textSizePx * 0.16f)
+            val shadowDy = max(0.8f, textSizePx * 0.06f)
+            val shadowAlpha = (224 * config.opacity.coerceIn(0.1f, 1.0f)).roundToInt().coerceIn(15, 224)
+            basePaint.setShadowLayer(shadowBlur, 0f, shadowDy, android.graphics.Color.argb(shadowAlpha, 0, 0, 0))
+        }
+
+        val outlinePaint = if (config.outline) {
+            Paint(basePaint).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.ROUND
+                strokeMiter = 2f
+                strokeWidth = max(1.5f, textSizePx * 0.14f)
+                color = resolveOutlineColorInt(fillColorInt)
+                alpha = alphaInt
+            }
+        } else {
+            null
+        }
+
+        val fillPaint = Paint(basePaint).apply {
+            style = Paint.Style.FILL
+            color = fillColorInt
+            alpha = alphaInt
+        }
+        if (config.outline && config.shadow) {
+            fillPaint.clearShadowLayer()
+        }
+
+        return PreparedTextPaint(
+            baselineOffset = baselineOffset,
+            outlinePaint = outlinePaint,
+            fillPaint = fillPaint
+        )
+    }
+
+    private fun drawPreparedTextAt(
+        canvas: Canvas,
+        label: String,
+        cx: Float,
+        cy: Float,
+        prepared: PreparedTextPaint
+    ) {
+        val baselineY = cy + prepared.baselineOffset
+        if (prepared.outlinePaint != null) {
+            canvas.drawText(label, cx, baselineY, prepared.outlinePaint)
+        }
+        canvas.drawText(label, cx, baselineY, prepared.fillPaint)
+    }
+
+    fun drawTextWatermark(
+        canvas: Canvas,
+        originX: Float,
+        originY: Float,
+        cropW: Float,
+        cropH: Float,
+        density: Float,
+        config: TextWatermarkConfig,
+        position: String = "bottom-right",
+        customX: Int = 24,
+        customY: Int = 24,
+        removeMargin: Boolean = false,
+        addTimestamp: Boolean = false,
+        scaleFactor: Float = 1f,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        val label = buildTextWatermarkLabel(config.text, addTimestamp, timestampMs)
+        if (label.isEmpty() || cropW <= 1f || cropH <= 1f) return
+        val safeDensity = density.coerceAtLeast(1f)
+        val margin = (if (removeMargin) 0f else 24f) * scaleFactor
+        var textSizePx = max(4f, config.sizeDp.coerceIn(10, 36) * safeDensity * scaleFactor)
+
+        val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textSize = textSizePx
+        }
+        var measuredW = measurePaint.measureText(label)
+
+        canvas.save()
+        canvas.clipRect(originX, originY, originX + cropW, originY + cropH)
+
+        if (config.layout == "repeating") {
+            val maxTileW = max(24f, cropW * 0.72f)
+            if (measuredW > maxTileW && measuredW > 0f) {
+                textSizePx = max(4f, textSizePx * (maxTileW / measuredW))
+                measurePaint.textSize = textSizePx
+                measuredW = measurePaint.measureText(label)
+            }
+            val prepared = prepareTextPaint(textSizePx, config)
+            val padPx = max(6f, config.spacingDp.coerceIn(32, 160) * safeDensity * scaleFactor)
+            val stepX = max(measuredW + padPx, textSizePx * 3f)
+            val stepY = max(textSizePx * 1.35f + padPx, textSizePx * 2.5f)
+            val diag = hypot(cropW.toDouble(), cropH.toDouble()).toFloat()
+
+            canvas.translate(originX + cropW / 2f, originY + cropH / 2f)
+            canvas.rotate(config.rotationDeg.coerceIn(-45, 45).toFloat())
+
+            var rowIdx = 0
+            var y = -diag
+            while (y <= diag) {
+                val offsetX = if (rowIdx % 2 == 1) stepX * 0.5f else 0f
+                var x = -diag - stepX
+                while (x <= diag + stepX) {
+                    drawPreparedTextAt(canvas, label, x + offsetX, y, prepared)
+                    x += stepX
+                }
+                rowIdx += 1
+                y += stepY
+            }
+        } else {
+            val maxSingleW = max(24f, cropW - margin * 2f)
+            if (measuredW > maxSingleW && measuredW > 0f) {
+                textSizePx = max(4f, textSizePx * (maxSingleW / measuredW))
+                measurePaint.textSize = textSizePx
+                measuredW = measurePaint.measureText(label)
+            }
+            val prepared = prepareTextPaint(textSizePx, config)
+            val boxW = ceil((measuredW + textSizePx * 0.3f).toDouble()).toInt().coerceAtLeast(1)
+            val boxH = ceil((textSizePx * 1.25f).toDouble()).toInt().coerceAtLeast(1)
+            val (posX, posY) = planPositionBox(
+                cropW = cropW.roundToInt().coerceAtLeast(1),
+                cropH = cropH.roundToInt().coerceAtLeast(1),
+                boxW = boxW,
+                boxH = boxH,
+                position = position,
+                customX = (customX * scaleFactor).roundToInt(),
+                customY = (customY * scaleFactor).roundToInt(),
+                margin = margin
+            )
+            drawPreparedTextAt(
+                canvas = canvas,
+                label = label,
+                cx = originX + posX + boxW / 2f,
+                cy = originY + posY + boxH / 2f,
+                prepared = prepared
+            )
+        }
+        canvas.restore()
+    }
+
     suspend fun processAndOverwrite(
         context: Context,
         targetFileUri: Uri,
@@ -209,10 +489,12 @@ object ImageProcessor {
         refScreenHeight: Int,
         portraitTrim: TrimInsets,
         landscapeTrim: TrimInsets,
+        watermarkMode: String = "image",
         watermarkFile: File?,
         watermarkPosition: String = "bottom-right",
         watermarkX: Int = 24,
         watermarkY: Int = 24,
+        textWatermark: TextWatermarkConfig = TextWatermarkConfig(),
         removeWatermarkMargin: Boolean = false,
         addTimestamp: Boolean = false,
         timestampPosition: String = "bottom-center"
@@ -259,7 +541,8 @@ object ImageProcessor {
             original?.recycle()
             original = null
 
-            if (watermarkFile != null && watermarkFile.exists()) {
+            val density = context.resources.displayMetrics.density
+            if (watermarkMode == "image" && watermarkFile != null && watermarkFile.exists()) {
                 watermark = BitmapFactory.decodeFile(watermarkFile.absolutePath)
                 val wm = watermark
                 if (wm != null) {
@@ -279,18 +562,33 @@ object ImageProcessor {
                     } else {
                         wm
                     }
-                    canvas.drawBitmap(finalWm, placement.x, placement.y, Paint(Paint.ANTI_ALIAS_FLAG))
+                    canvas.drawBitmap(finalWm, placement.x, placement.y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                 }
+            } else if (watermarkMode == "text" && textWatermark.hasText) {
+                drawTextWatermark(
+                    canvas = canvas,
+                    originX = 0f,
+                    originY = 0f,
+                    cropW = plan.width.toFloat(),
+                    cropH = plan.height.toFloat(),
+                    density = density,
+                    config = textWatermark,
+                    position = watermarkPosition,
+                    customX = watermarkX,
+                    customY = watermarkY,
+                    removeMargin = removeWatermarkMargin,
+                    addTimestamp = addTimestamp
+                )
             }
 
-            if (addTimestamp) {
+            if (addTimestamp && watermarkMode != "text") {
                 drawTimestamp(
                     canvas = canvas,
                     originX = 0f,
                     originY = 0f,
                     cropW = plan.width.toFloat(),
                     cropH = plan.height.toFloat(),
-                    density = context.resources.displayMetrics.density,
+                    density = density,
                     position = timestampPosition,
                     removeMargin = removeWatermarkMargin
                 )
