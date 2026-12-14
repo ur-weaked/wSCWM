@@ -978,7 +978,7 @@ fun ScreenshotCropperScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Distance from the cropped edge for corner presets and timestamps (0 = flush).",
+                                text = "Distance from the cropped edge for corner watermarks (0 = flush).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)

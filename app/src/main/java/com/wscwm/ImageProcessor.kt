@@ -286,6 +286,9 @@ object ImageProcessor {
         return formatter.format(Date(timestampMs))
     }
 
+    fun resolveTimestampMargin(margin: Int = 24): Int =
+        if (margin.coerceAtLeast(0) > 10) 24 else 0
+
     fun drawTimestamp(
         canvas: Canvas,
         originX: Float,
@@ -299,7 +302,7 @@ object ImageProcessor {
         timestampMs: Long = System.currentTimeMillis()
     ) {
         val label = formatTimestampText(timestampMs)
-        val marginPx = margin.coerceAtLeast(0).toFloat() * scaleFactor
+        val marginPx = resolveTimestampMargin(margin).toFloat() * scaleFactor
         val safeDensity = density.coerceAtLeast(1f)
         var textSizePx = (10f * safeDensity * scaleFactor).coerceAtLeast(4f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
