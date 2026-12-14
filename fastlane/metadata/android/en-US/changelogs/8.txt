@@ -2,6 +2,6 @@
 
 Added & Improved
 - Replaced Watermark (.PNG) with hot-swappable Image (.PNG) and Text modes (Single or Repeating tiles).
-- Added Text Watermark pop-up with 50/50 Light/Dark preview, 12-char text, 7 colors (incl. Baby Pink), shadow/outline, size 10-40, opacity, rotation & spacing.
+- Added Text Watermark pop-up with 50/50 Light/Dark preview, 12-char text, 7 colors, shadow/outline, size 10-40, opacity, rotation & spacing.
 - Replaced Remove Watermark Margin with Custom Watermark Margin (px, 0 = flush).
 - Appended timestamp onto active text watermarks & added Save/Discard prompt on Start.
