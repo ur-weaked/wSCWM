@@ -678,71 +678,56 @@ internal fun TextWatermarkDialog(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(86.dp)
+                .height(96.dp)
         ) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(Color(0xFFF3F8F5))
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawIntoCanvas { canvas ->
-                            ImageProcessor.drawTextWatermark(
-                                canvas = canvas.nativeCanvas,
-                                originX = 0f,
-                                originY = 0f,
-                                cropW = size.width,
-                                cropH = size.height,
-                                density = density,
-                                config = stripConfig,
-                                position = "center",
-                                addTimestamp = addTimestamp,
-                                scaleFactor = if (layout == "repeating") 0.46f else 0.62f
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Light",
-                        fontSize = 10.sp,
-                        color = Color(0xFF64748B),
+            Box(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(Color.White)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(Color.Black)
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(Color(0xFF0B110E))
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawIntoCanvas { canvas ->
-                            ImageProcessor.drawTextWatermark(
-                                canvas = canvas.nativeCanvas,
-                                originX = 0f,
-                                originY = 0f,
-                                cropW = size.width,
-                                cropH = size.height,
-                                density = density,
-                                config = stripConfig,
-                                position = "center",
-                                addTimestamp = addTimestamp,
-                                scaleFactor = if (layout == "repeating") 0.46f else 0.62f
-                            )
-                        }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawIntoCanvas { canvas ->
+                        ImageProcessor.drawTextWatermark(
+                            canvas = canvas.nativeCanvas,
+                            originX = 0f,
+                            originY = 0f,
+                            cropW = size.width,
+                            cropH = size.height,
+                            density = density,
+                            config = stripConfig,
+                            position = "center",
+                            margin = 8,
+                            addTimestamp = addTimestamp,
+                            scaleFactor = if (layout == "repeating") 0.55f else 0.92f
+                        )
                     }
-                    Text(
-                        text = "Dark",
-                        fontSize = 10.sp,
-                        color = Color(0xFF94A3B8),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
                 }
+                Text(
+                    text = "Light",
+                    fontSize = 10.sp,
+                    color = Color(0xFF64748B),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+                Text(
+                    text = "Dark",
+                    fontSize = 10.sp,
+                    color = Color(0xFF94A3B8),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
         }
 
@@ -778,7 +763,7 @@ internal fun TextWatermarkDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ImageProcessor.TEXT_WATERMARK_COLORS.forEach { (_, hex) ->
@@ -798,7 +783,7 @@ internal fun TextWatermarkDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         if (isSelected) {
-                            val checkColor = if (hex == "#FFFFFF" || hex == "#94A3B8") Color(0xFF111827) else Color.White
+                            val checkColor = if (hex == "#FFFFFF" || hex == "#94A3B8" || hex == "#F48FB1") Color(0xFF111827) else Color.White
                             Canvas(modifier = Modifier.size(13.dp)) {
                                 val path = Path().apply {
                                     moveTo(size.width * 0.14f, size.height * 0.52f)
@@ -841,8 +826,8 @@ internal fun TextWatermarkDialog(
                 }
                 Slider(
                     value = sizeDp.toFloat(),
-                    onValueChange = { sizeDp = it.roundToInt().coerceIn(10, 36) },
-                    valueRange = 10f..36f
+                    onValueChange = { sizeDp = it.roundToInt().coerceIn(10, 40) },
+                    valueRange = 10f..40f
                 )
             }
 
