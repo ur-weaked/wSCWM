@@ -166,18 +166,28 @@ object ImageProcessor {
         }
     }
 
-    private fun resolveOutlineColorInt(colorInt: Int): Int {
+    private fun isDarkColorInt(colorInt: Int): Boolean {
         val lum = (
             0.299f * android.graphics.Color.red(colorInt) +
             0.587f * android.graphics.Color.green(colorInt) +
             0.114f * android.graphics.Color.blue(colorInt)
         ) / 255f
-        return if (lum < 0.25f) {
+        return lum < 0.25f
+    }
+
+    private fun resolveOutlineColorInt(colorInt: Int): Int =
+        if (isDarkColorInt(colorInt)) {
             android.graphics.Color.argb(230, 255, 255, 255)
         } else {
             android.graphics.Color.argb(230, 0, 0, 0)
         }
-    }
+
+    private fun resolveShadowColorInt(colorInt: Int, shadowAlpha: Int): Int =
+        if (isDarkColorInt(colorInt)) {
+            android.graphics.Color.argb(shadowAlpha, 255, 255, 255)
+        } else {
+            android.graphics.Color.argb(shadowAlpha, 0, 0, 0)
+        }
 
     fun getDeviceScreenSize(context: Context): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && context is Activity) {
@@ -357,7 +367,12 @@ object ImageProcessor {
             val shadowBlur = max(1.5f, textSizePx * 0.16f)
             val shadowDy = max(0.8f, textSizePx * 0.06f)
             val shadowAlpha = (224 * config.opacity.coerceIn(0.1f, 1.0f)).roundToInt().coerceIn(15, 224)
-            basePaint.setShadowLayer(shadowBlur, 0f, shadowDy, android.graphics.Color.argb(shadowAlpha, 0, 0, 0))
+            basePaint.setShadowLayer(
+                shadowBlur,
+                0f,
+                shadowDy,
+                resolveShadowColorInt(fillColorInt, shadowAlpha)
+            )
         }
 
         val outlinePaint = if (config.outline) {
