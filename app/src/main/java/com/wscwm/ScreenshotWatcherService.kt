@@ -149,7 +149,7 @@ class ScreenshotWatcherService : Service() {
         val wmPosition = prefs.getString("wm_position", "bottom-right") ?: "bottom-right"
         val wmX = prefs.getInt("wm_x", 24).coerceAtLeast(0)
         val wmY = prefs.getInt("wm_y", 24).coerceAtLeast(0)
-        val removeWmMargin = prefs.getBoolean("remove_wm_margin", false)
+        val wmMargin = prefs.readWatermarkMargin()
         val addTimestamp = prefs.getBoolean("add_timestamp", false)
         val timestampPosition = prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center"
         val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", true)
@@ -265,7 +265,7 @@ class ScreenshotWatcherService : Service() {
                 watermarkX = wmX,
                 watermarkY = wmY,
                 textWatermark = textWm,
-                removeWatermarkMargin = removeWmMargin,
+                watermarkMargin = wmMargin,
                 addTimestamp = addTimestamp,
                 timestampPosition = timestampPosition
             )
