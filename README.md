@@ -29,7 +29,7 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
 - **Instant back-to-back captures:** Each new screenshot is processed right away as soon as it finishes saving (if multiple finish in the same instant, only the newest one is processed).
 - **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark or timestamp and copying it.
-- **Image (.PNG) & Text watermarks + Timestamp:** Hot-swap between a transparent PNG logo and a customizable monospace Text watermark (6 preset colors, shadow/outline, size, opacity, Single placement or Repeating diagonal tiles with rotation & spacing). Toggle **Add Timestamp** to stamp `ddMMMyy HH:mm` at Top/Bottom Center or append it straight onto your Text watermark.
+- **Image (.PNG) & Text watermarks + Timestamp:** Hot-swap between a transparent PNG logo and a customizable monospace Text watermark (7 preset colors, shadow/outline, size, opacity, Single placement or Repeating diagonal tiles with rotation & spacing). Toggle **Add Timestamp** to stamp `ddMMMyy HH:mm` at Top/Bottom Center or append it straight onto your Text watermark.
 - **Ready to paste + confirmation sound:** Copies the finished screenshot straight to your clipboard and plays a short sound by default when ready.
 - **Stop, Start & Exit notification controls:** Tap the active notification anytime to open the app, tap **Stop** to pause monitoring without dismissing the notification (flipping it to **Start**), or tap **Exit** to stop the watcher and close the app cleanly.
 - **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
@@ -40,7 +40,7 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 2. **Select screenshot & folder**  
    Open **Screenshot Folder**, pick a fullscreen screenshot for the top live preview, and connect your Screenshots folder.
 3. **Set crop settings**  
-   Open **Crop Trim (4 Edges)**, set how much you want to trim from each side for Portrait and Landscape screenshots, then tap **Save**.
+   Open **Crop Trim**, set how much you want to trim from each side for Portrait and Landscape screenshots, then tap **Save**.
 4. **Add a watermark or timestamp**  
    Open **Watermark** to pick an **Image (.PNG)** or customize a **Text** watermark, optionally toggle **Add Timestamp**, then tap **Save**.
 

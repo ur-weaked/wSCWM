@@ -342,11 +342,12 @@ fun ScreenshotCropperScreen() {
     } else {
         landscapeInputs.toTrimInsets() != savedLandscape
     }
+    val trimSummary = "P ${savedPortrait.top}/${savedPortrait.left}/${savedPortrait.right}/${savedPortrait.bottom} · L ${savedLandscape.top}/${savedLandscape.left}/${savedLandscape.right}/${savedLandscape.bottom}"
     val hasUnsavedTrim = activeUnsavedTrim || otherUnsavedTrim
     val trimStatusText = when {
         activeUnsavedTrim -> "Unsaved ${editingOrientation} trim"
         otherUnsavedTrim -> "Unsaved ${if (isEditingLandscape) "portrait" else "landscape"} trim"
-        else -> "Saved (${editingOrientation})"
+        else -> "Saved: ${trimSummary}"
     }
 
     val usesPositionDropdown = wmMode == "image" || (wmMode == "text" && savedTextWm.layout == "single")
@@ -391,7 +392,11 @@ fun ScreenshotCropperScreen() {
     val marginStatusText = if (hasUnsavedMargin) {
         "Unsaved watermark margin"
     } else {
-        "Default: 24 px"
+        when (savedWmMargin) {
+            24 -> "Saved: 24 px (Default)"
+            0 -> "Saved: 0 px (Flush)"
+            else -> "Saved: ${savedWmMargin} px"
+        }
     }
     val hasUnsavedScreen = refWInput.toIntOrNull() != savedRefW || refHInput.toIntOrNull() != savedRefH
     val screenStatusText = if (hasUnsavedScreen) {
@@ -532,14 +537,18 @@ fun ScreenshotCropperScreen() {
                 }
             }
 
-            val trimSummary = "P ${savedPortrait.top}/${savedPortrait.left}/${savedPortrait.right}/${savedPortrait.bottom} · L ${savedLandscape.top}/${savedLandscape.left}/${savedLandscape.right}/${savedLandscape.bottom}"
             CollapsibleGlassCard(
-                title = "Crop Trim (4 Edges)",
+                title = "Crop Trim",
                 summary = trimSummary,
                 expanded = expandTrim,
                 unsaved = hasUnsavedTrim,
                 onToggle = { expandTrim = !expandTrim }
             ) {
+                Text(
+                    text = "Pixels to crop from each side of fullscreen and long screenshots.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OrientationChip(
                         label = "Portrait",

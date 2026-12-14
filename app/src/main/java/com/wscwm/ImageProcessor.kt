@@ -108,7 +108,7 @@ fun SharedPreferences.readTextWatermark(): TextWatermarkConfig = TextWatermarkCo
     colorHex = getString("text_wm_color", "#FFFFFF") ?: "#FFFFFF",
     shadow = getBoolean("text_wm_shadow", true),
     outline = getBoolean("text_wm_outline", false),
-    sizeDp = getInt("text_wm_size", 14).coerceIn(10, 36),
+    sizeDp = getInt("text_wm_size", 14).coerceIn(10, 40),
     opacity = getFloat("text_wm_opacity", 0.85f).coerceIn(0.15f, 1.0f),
     layout = if (getString("text_wm_layout", "single") == "repeating") "repeating" else "single",
     rotationDeg = getInt("text_wm_rotation", -30).coerceIn(-45, 45),
@@ -122,7 +122,7 @@ fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
         .putString("text_wm_color", config.colorHex)
         .putBoolean("text_wm_shadow", config.shadow)
         .putBoolean("text_wm_outline", config.outline)
-        .putInt("text_wm_size", config.sizeDp.coerceIn(10, 36))
+        .putInt("text_wm_size", config.sizeDp.coerceIn(10, 40))
         .putFloat("text_wm_opacity", config.opacity.coerceIn(0.15f, 1.0f))
         .putString("text_wm_layout", if (config.layout == "repeating") "repeating" else "single")
         .putInt("text_wm_rotation", config.rotationDeg.coerceIn(-45, 45))
@@ -140,7 +140,8 @@ object ImageProcessor {
         "Gray" to "#94A3B8",
         "Emerald" to "#348658",
         "Red" to "#EF4444",
-        "Blue" to "#3B82F6"
+        "Blue" to "#3B82F6",
+        "Baby Pink" to "#F48FB1"
     )
 
     fun sanitizeWatermarkText(raw: String): String =
@@ -419,7 +420,7 @@ object ImageProcessor {
         if (label.isEmpty() || cropW <= 1f || cropH <= 1f) return
         val safeDensity = density.coerceAtLeast(1f)
         val marginPx = margin.coerceAtLeast(0).toFloat() * scaleFactor
-        var textSizePx = max(4f, config.sizeDp.coerceIn(10, 36) * safeDensity * scaleFactor)
+        var textSizePx = max(4f, config.sizeDp.coerceIn(10, 40) * safeDensity * scaleFactor)
 
         val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
