@@ -3,7 +3,7 @@
 ## 4.2.0
 **Added & Improved**
 - **Text Watermark & Repeating Tile:** Renamed **Watermark (.PNG)** to **Watermark** with independent hot-swappable **None | Image | Text** modes and targeted **Clear** confirmations.
-- **Pop-up Text Watermark Editor:** Rounded glass dialog with a pinned 50/50 White & Black split preview strip, single-line 12-character input, 7 preset colors (including **Baby Pink**), **Shadow** & **Outline** toggles, **Size** (`10–40`) & **Opacity** sliders, and **Single** or rotated **Repeating** layout with **Rotation** and **Spacing**.
+- **Pop-up Text Watermark Editor:** Rounded glass dialog with a pinned 50/50 White & Black split preview strip, single-line 12-character input, 7 preset colors, **Shadow** & **Outline** toggles, **Size** (`10–40`) & **Opacity** sliders, and **Single** or rotated **Repeating** layout with **Rotation** and **Spacing**.
 - **Custom Watermark Margin:** Replaced **Remove Watermark Margin** under **Advanced Options** with an expandable pixel margin setting (default `24 px`, `0` for flush corner placement; standalone timestamps snap to `0 px` when margin `<= 10` and `24 px` when `> 10`).
 - **Integrated Timestamp:** When **Text** watermark mode and **Add Timestamp** are both active, appends `• ddMMMyy HH:mm` directly onto the watermark text and hides Top/Bottom Center chips.
 - **Unsaved Settings Guards:** Surfaced amber `Unsaved · ...` summaries on collapsed cards (and **Custom Watermark Margin** / **Set Custom Screen Size**), highlighted unsaved **Save** buttons, and added an **Unsaved Settings** (**Save & Start** / **Discard & Start** / **Cancel**) prompt on **Start Auto-Edit**.
