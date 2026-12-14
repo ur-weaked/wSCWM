@@ -96,6 +96,13 @@ fun SharedPreferences.readWatermarkMode(hasImageFile: Boolean): String {
     }
 }
 
+fun SharedPreferences.readWatermarkMargin(): Int {
+    if (contains("wm_margin")) {
+        return getInt("wm_margin", 24).coerceAtLeast(0)
+    }
+    return if (getBoolean("remove_wm_margin", false)) 0 else 24
+}
+
 fun SharedPreferences.readTextWatermark(): TextWatermarkConfig = TextWatermarkConfig(
     text = ImageProcessor.sanitizeWatermarkText(getString("text_wm_text", "") ?: ""),
     colorHex = getString("text_wm_color", "#FFFFFF") ?: "#FFFFFF",
@@ -252,14 +259,14 @@ object ImageProcessor {
         position: String,
         customX: Int,
         customY: Int,
-        removeMargin: Boolean = false
+        margin: Int = 24
     ): WatermarkPlacement {
         val safeW = wmW.coerceAtLeast(1)
         val safeH = wmH.coerceAtLeast(1)
         val scale = min((cropW * 0.30f) / safeW, (cropH * 0.30f) / safeH).coerceAtMost(1f)
         val outW = (safeW * scale).toInt().coerceAtLeast(1)
         val outH = (safeH * scale).toInt().coerceAtLeast(1)
-        val margin = if (removeMargin) 0f else 24f
+        val safeMargin = margin.coerceAtLeast(0).toFloat()
         val (x, y) = planPositionBox(
             cropW = cropW,
             cropH = cropH,
@@ -268,7 +275,7 @@ object ImageProcessor {
             position = position,
             customX = customX,
             customY = customY,
-            margin = margin
+            margin = safeMargin
         )
         return WatermarkPlacement(x, y, outW, outH)
     }
@@ -286,12 +293,12 @@ object ImageProcessor {
         cropH: Float,
         density: Float,
         position: String = "bottom-center",
-        removeMargin: Boolean = false,
+        margin: Int = 24,
         scaleFactor: Float = 1f,
         timestampMs: Long = System.currentTimeMillis()
     ) {
         val label = formatTimestampText(timestampMs)
-        val margin = (if (removeMargin) 0f else 24f) * scaleFactor
+        val marginPx = margin.coerceAtLeast(0).toFloat() * scaleFactor
         val safeDensity = density.coerceAtLeast(1f)
         var textSizePx = (10f * safeDensity * scaleFactor).coerceAtLeast(4f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -302,7 +309,7 @@ object ImageProcessor {
         }
         val bounds = Rect()
         paint.getTextBounds(label, 0, label.length, bounds)
-        val maxAvailW = max(cropW * 0.85f, cropW - margin * 2f).coerceAtLeast(1f)
+        val maxAvailW = max(cropW * 0.85f, cropW - marginPx * 2f).coerceAtLeast(1f)
         if (bounds.width() > maxAvailW && bounds.width() > 0) {
             textSizePx = (textSizePx * (maxAvailW / bounds.width().toFloat())).coerceAtLeast(4f)
             paint.textSize = textSizePx
@@ -313,10 +320,10 @@ object ImageProcessor {
         paint.setShadowLayer(shadowBlur, 0f, shadowDy, android.graphics.Color.argb(224, 0, 0, 0))
         val centerX = originX + cropW / 2f
         val drawY = if (position == "top-center") {
-            val targetTop = originY + min(margin, max(0f, cropH - bounds.height().toFloat()))
+            val targetTop = originY + min(marginPx, max(0f, cropH - bounds.height().toFloat()))
             targetTop - bounds.top
         } else {
-            val targetBottom = originY + max(bounds.height().toFloat(), cropH - margin)
+            val targetBottom = originY + max(bounds.height().toFloat(), cropH - marginPx)
             targetBottom - bounds.bottom
         }
         canvas.drawText(label, centerX, drawY, paint)
@@ -403,7 +410,7 @@ object ImageProcessor {
         position: String = "bottom-right",
         customX: Int = 24,
         customY: Int = 24,
-        removeMargin: Boolean = false,
+        margin: Int = 24,
         addTimestamp: Boolean = false,
         scaleFactor: Float = 1f,
         timestampMs: Long = System.currentTimeMillis()
@@ -411,7 +418,7 @@ object ImageProcessor {
         val label = buildTextWatermarkLabel(config.text, addTimestamp, timestampMs)
         if (label.isEmpty() || cropW <= 1f || cropH <= 1f) return
         val safeDensity = density.coerceAtLeast(1f)
-        val margin = (if (removeMargin) 0f else 24f) * scaleFactor
+        val marginPx = margin.coerceAtLeast(0).toFloat() * scaleFactor
         var textSizePx = max(4f, config.sizeDp.coerceIn(10, 36) * safeDensity * scaleFactor)
 
         val measurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -452,7 +459,7 @@ object ImageProcessor {
                 y += stepY
             }
         } else {
-            val maxSingleW = max(24f, cropW - margin * 2f)
+            val maxSingleW = max(24f, cropW - marginPx * 2f)
             if (measuredW > maxSingleW && measuredW > 0f) {
                 textSizePx = max(4f, textSizePx * (maxSingleW / measuredW))
                 measurePaint.textSize = textSizePx
@@ -469,7 +476,7 @@ object ImageProcessor {
                 position = position,
                 customX = (customX * scaleFactor).roundToInt(),
                 customY = (customY * scaleFactor).roundToInt(),
-                margin = margin
+                margin = marginPx
             )
             drawPreparedTextAt(
                 canvas = canvas,
@@ -495,7 +502,7 @@ object ImageProcessor {
         watermarkX: Int = 24,
         watermarkY: Int = 24,
         textWatermark: TextWatermarkConfig = TextWatermarkConfig(),
-        removeWatermarkMargin: Boolean = false,
+        watermarkMargin: Int = 24,
         addTimestamp: Boolean = false,
         timestampPosition: String = "bottom-center"
     ): ProcessOutcome = withContext(Dispatchers.IO) {
@@ -554,7 +561,7 @@ object ImageProcessor {
                         position = watermarkPosition,
                         customX = watermarkX,
                         customY = watermarkY,
-                        removeMargin = removeWatermarkMargin
+                        margin = watermarkMargin
                     )
                     val finalWm = if (placement.width != wm.width || placement.height != wm.height) {
                         scaledWatermark = Bitmap.createScaledBitmap(wm, placement.width, placement.height, true)
@@ -576,7 +583,7 @@ object ImageProcessor {
                     position = watermarkPosition,
                     customX = watermarkX,
                     customY = watermarkY,
-                    removeMargin = removeWatermarkMargin,
+                    margin = watermarkMargin,
                     addTimestamp = addTimestamp
                 )
             }
@@ -590,7 +597,7 @@ object ImageProcessor {
                     cropH = plan.height.toFloat(),
                     density = density,
                     position = timestampPosition,
-                    removeMargin = removeWatermarkMargin
+                    margin = watermarkMargin
                 )
             }
 

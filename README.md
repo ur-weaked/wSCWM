@@ -50,7 +50,7 @@ Tap **Start Auto-Edit** at the bottom when you're ready.
 
 ## Advanced Options
 Open **Advanced Options** for extra customization:
-- **Remove Watermark Margin:** Places corner preset watermarks and timestamps flush against the cropped edge (works on both standard and long scrolling screenshots).
+- **Custom Watermark Margin:** Sets the pixel margin from the cropped edge for corner preset watermarks and timestamps (default `24 px`, or `0` for flush alignment).
 - **Play a sound after image is copied:** Enabled by default to chime after copying; automatically stays silent when your phone is on Silent or Vibrate.
 - **Set Custom Screen Size:** Your phone's resolution is auto-detected by default so captures smaller than your screen skip cropping while fullscreen and long scrolling captures get cropped. Expand this section only if you want to set a custom width and height manually.
 

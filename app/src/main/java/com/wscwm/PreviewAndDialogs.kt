@@ -92,7 +92,7 @@ internal fun PreviewCanvasBox(
     watermarkX: Int,
     watermarkY: Int,
     textWatermark: TextWatermarkConfig = TextWatermarkConfig(),
-    removeWatermarkMargin: Boolean = false,
+    watermarkMargin: Int = 24,
     addTimestamp: Boolean = false,
     timestampPosition: String = "bottom-center",
     cornerRadius: Dp = 12.dp,
@@ -205,7 +205,7 @@ internal fun PreviewCanvasBox(
                     position = watermarkPosition,
                     customX = watermarkX,
                     customY = watermarkY,
-                    removeMargin = removeWatermarkMargin
+                    margin = watermarkMargin
                 )
                 drawImage(
                     image = wm,
@@ -231,7 +231,7 @@ internal fun PreviewCanvasBox(
                         position = watermarkPosition,
                         customX = watermarkX,
                         customY = watermarkY,
-                        removeMargin = removeWatermarkMargin,
+                        margin = watermarkMargin,
                         addTimestamp = addTimestamp,
                         scaleFactor = tsScale
                     )
@@ -247,7 +247,7 @@ internal fun PreviewCanvasBox(
                         cropH = keptH,
                         density = density,
                         position = timestampPosition,
-                        removeMargin = removeWatermarkMargin,
+                        margin = watermarkMargin,
                         scaleFactor = tsScale
                     )
                 }
@@ -271,7 +271,7 @@ internal fun EnlargedPreviewDialog(
     watermarkX: Int,
     watermarkY: Int,
     textWatermark: TextWatermarkConfig = TextWatermarkConfig(),
-    removeWatermarkMargin: Boolean = false,
+    watermarkMargin: Int = 24,
     addTimestamp: Boolean = false,
     timestampPosition: String = "bottom-center",
     onDismiss: () -> Unit
@@ -333,7 +333,7 @@ internal fun EnlargedPreviewDialog(
                         watermarkX = watermarkX,
                         watermarkY = watermarkY,
                         textWatermark = textWatermark,
-                        removeWatermarkMargin = removeWatermarkMargin,
+                        watermarkMargin = watermarkMargin,
                         addTimestamp = addTimestamp,
                         timestampPosition = timestampPosition,
                         cornerRadius = 16.dp,
