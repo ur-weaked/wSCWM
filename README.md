@@ -2,18 +2,15 @@
 
 # Screenshot CWM
 
-**4.1.2 • weaked**  
+**4.2.0 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Beta%20(WIP)-d97706.svg)](CHANGELOG.md)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-348658.svg)](app/build.gradle.kts)
 [![Offline](https://img.shields.io/badge/Internet-Offline%20Only-348658.svg)](app/src/main/AndroidManifest.xml)
-[![Releases](https://img.shields.io/github/v/release/ur-weaked/wSCWM?include_prereleases&color=348658)](https://github.com/ur-weaked/wSCWM/releases)
+[![Releases](https://img.shields.io/github/v/release/ur-weaked/wSCWM?color=348658)](https://github.com/ur-weaked/wSCWM/releases)
 
-Automatically trim status bars and navigation bars from your screenshots, add an optional watermark or timestamp, and copy the finished image to your clipboard—all 100% offline.
-
-> **Beta / Work in Progress:** This app is still in beta. Core features work offline day-to-day, and updates are released when fixes or improvements are needed.
+Automatically trim status bars and navigation bars from your screenshots, add an optional Image (.PNG) or Text watermark (single or repeating tile) or timestamp, and copy the finished image to your clipboard—all 100% offline.
 
 ## Download
 Get the latest signed app installer from [**GitHub Releases**](https://github.com/ur-weaked/wSCWM/releases), or install and track updates directly with **Obtainium**. See [**What's New (CHANGELOG.md)**](CHANGELOG.md) for version history.
@@ -32,7 +29,7 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly too—just scroll as long as you need, and it processes right after you finish saving.
 - **Instant back-to-back captures:** Each new screenshot is processed right away as soon as it finishes saving (if multiple finish in the same instant, only the newest one is processed).
 - **Leaves smaller screenshots untouched:** If you take a partial/small screenshot (smaller than your screen size), cropping is skipped automatically while still adding your watermark or timestamp and copying it.
-- **Optional PNG watermark & timestamp:** Place any transparent PNG logo in a corner (with or without an edge margin), in the center, or at your own custom X/Y position, and optionally stamp a small monospace `ddMMMyy HH:mm` date & time at **Top Center** or **Bottom Center**.
+- **Image (.PNG) & Text watermarks + Timestamp:** Hot-swap between a transparent PNG logo and a customizable monospace Text watermark (6 preset colors, shadow/outline, size, opacity, Single placement or Repeating diagonal tiles with rotation & spacing). Toggle **Add Timestamp** to stamp `ddMMMyy HH:mm` at Top/Bottom Center or append it straight onto your Text watermark.
 - **Ready to paste + confirmation sound:** Copies the finished screenshot straight to your clipboard and plays a short sound by default when ready.
 - **Stop, Start & Exit notification controls:** Tap the active notification anytime to open the app, tap **Stop** to pause monitoring without dismissing the notification (flipping it to **Start**), or tap **Exit** to stop the watcher and close the app cleanly.
 - **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
@@ -45,7 +42,7 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 3. **Set crop settings**  
    Open **Crop Trim (4 Edges)**, set how much you want to trim from each side for Portrait and Landscape screenshots, then tap **Save**.
 4. **Add a watermark or timestamp**  
-   Open **Watermark (.PNG)** to pick a PNG watermark and/or toggle **Add Timestamp** (**Top Center** or **Bottom Center**), then tap **Save**.
+   Open **Watermark** to pick an **Image (.PNG)** or customize a **Text** watermark, optionally toggle **Add Timestamp**, then tap **Save**.
 
 Tap **Start Auto-Edit** at the bottom when you're ready.
 

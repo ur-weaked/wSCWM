@@ -154,6 +154,8 @@ class ScreenshotWatcherService : Service() {
         val timestampPosition = prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center"
         val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", true)
         val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
+        val wmMode = prefs.readWatermarkMode(hasImageFile = watermarkFile != null)
+        val textWm = prefs.readTextWatermark()
 
         val rootTreeUri = Uri.parse(treeUriStr)
         val nowSec = System.currentTimeMillis() / 1000L
@@ -257,10 +259,12 @@ class ScreenshotWatcherService : Service() {
                 refScreenHeight = refH,
                 portraitTrim = portraitTrim,
                 landscapeTrim = landscapeTrim,
+                watermarkMode = wmMode,
                 watermarkFile = watermarkFile,
                 watermarkPosition = wmPosition,
                 watermarkX = wmX,
                 watermarkY = wmY,
+                textWatermark = textWm,
                 removeWatermarkMargin = removeWmMargin,
                 addTimestamp = addTimestamp,
                 timestampPosition = timestampPosition

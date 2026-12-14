@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,13 +91,14 @@ internal val AppLightColorScheme = lightColorScheme(
 internal fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
+    borderColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerRadius),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+        border = BorderStroke(1.2.dp, borderColor),
         content = {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
@@ -108,10 +110,18 @@ internal fun CollapsibleGlassCard(
     title: String,
     summary: String,
     expanded: Boolean,
+    unsaved: Boolean = false,
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    GlassCard {
+    val unsavedColor = if (isSystemInDarkTheme()) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val showCollapsedUnsaved = !expanded && unsaved
+    val cardBorderColor = if (showCollapsedUnsaved) {
+        unsavedColor.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    }
+    GlassCard(borderColor = cardBorderColor) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -128,9 +138,10 @@ internal fun CollapsibleGlassCard(
                 )
                 if (!expanded) {
                     Text(
-                        text = summary,
+                        text = if (showCollapsedUnsaved) "Unsaved · ${summary}" else summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (showCollapsedUnsaved) FontWeight.Medium else FontWeight.Normal,
+                        color = if (showCollapsedUnsaved) unsavedColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
