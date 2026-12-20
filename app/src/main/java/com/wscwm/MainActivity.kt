@@ -58,6 +58,9 @@ import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
 
+private fun sanitizeTrimInput(raw: String): String =
+    raw.filter { it.isDigit() }.trimStart('0')
+
 private data class TrimFieldInputs(
     val top: String,
     val left: String,
@@ -65,19 +68,21 @@ private data class TrimFieldInputs(
     val bottom: String
 ) {
     fun toTrimInsets(): TrimInsets? {
-        val t = top.toIntOrNull()?.takeIf { it >= 0 } ?: return null
-        val l = left.toIntOrNull()?.takeIf { it >= 0 } ?: return null
-        val r = right.toIntOrNull()?.takeIf { it >= 0 } ?: return null
-        val b = bottom.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val t = if (top.isBlank()) 0 else top.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val l = if (left.isBlank()) 0 else left.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val r = if (right.isBlank()) 0 else right.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val b = if (bottom.isBlank()) 0 else bottom.toIntOrNull()?.takeIf { it >= 0 } ?: return null
         return TrimInsets(t, l, r, b)
     }
 
     companion object {
+        private fun fmt(value: Int): String = if (value == 0) "" else value.toString()
+
         fun from(trim: TrimInsets) = TrimFieldInputs(
-            top = trim.top.toString(),
-            left = trim.left.toString(),
-            right = trim.right.toString(),
-            bottom = trim.bottom.toString()
+            top = fmt(trim.top),
+            left = fmt(trim.left),
+            right = fmt(trim.right),
+            bottom = fmt(trim.bottom)
         )
     }
 }
@@ -553,14 +558,16 @@ fun ScreenshotCropperScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberTextField(
                         value = activeInputs.top,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(top = it)) },
+                        onValueChange = { updateActiveInputs(activeInputs.copy(top = sanitizeTrimInput(it))) },
                         label = "Top (px)",
+                        placeholder = "0",
                         modifier = Modifier.weight(1f)
                     )
                     NumberTextField(
                         value = activeInputs.bottom,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(bottom = it)) },
+                        onValueChange = { updateActiveInputs(activeInputs.copy(bottom = sanitizeTrimInput(it))) },
                         label = "Bottom (px)",
+                        placeholder = "0",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -568,14 +575,16 @@ fun ScreenshotCropperScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberTextField(
                         value = activeInputs.left,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(left = it)) },
+                        onValueChange = { updateActiveInputs(activeInputs.copy(left = sanitizeTrimInput(it))) },
                         label = "Left (px)",
+                        placeholder = "0",
                         modifier = Modifier.weight(1f)
                     )
                     NumberTextField(
                         value = activeInputs.right,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(right = it)) },
+                        onValueChange = { updateActiveInputs(activeInputs.copy(right = sanitizeTrimInput(it))) },
                         label = "Right (px)",
+                        placeholder = "0",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1500,12 +1509,14 @@ private fun NumberTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    placeholder: String? = null
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier
     )

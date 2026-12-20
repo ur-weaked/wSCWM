@@ -2,9 +2,11 @@
 
 ## 4.2.4
 **Added & Improved**
-- **Notification Watermark Toggle:** Added a 3rd action button (**WM: None / Image / Text**) to the persistent Auto-Edit notification (shown whenever an Image or Text watermark is configured) that cycles configured modes, updates the notification status line, and syncs live with the app.
+- **Notification Watermark Toggle:** Added a 3rd action button (**None / Image / Text**) to the persistent Auto-Edit notification (shown whenever an Image or Text watermark is configured) that cycles configured modes and syncs live with the app.
+- **Expanded Notification Status:** Collapsed notification reads `Ready for the next screenshot.` (`Auto-Edit stopped.` when paused); expanding it reveals `Watermark:` (`None`, `Image`, `Image + Timestamp`, `Text`, `Text + Timestamp`, `Timestamp only`, or `Crop only`).
 - **Contextual Save Buttons:** Removed redundant inline `Saved: ...` notes across **Crop Trim**, **Watermark**, **Custom Watermark Margin**, and **Set Custom Screen Size**; each **Save** button and its amber **Unsaved** note now appear only when edits are pending.
 - **Cleaner Advanced Options Summary:** Hides `Margin ... px` from the collapsed **Advanced Options** header when no watermark or timestamp is active (crop-only).
+- **Effortless Crop Trim Inputs:** Empty trim boxes now show a faint `0` placeholder instead of a literal `0` and treat blank input as `0`, stripping leading zeros automatically.
 
 **Fixed**
 - Prevented saving **Image** or **Text** watermark modes before a PNG image or text watermark has been created (including via **Save & Start**).

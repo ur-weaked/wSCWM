@@ -63,7 +63,15 @@ class ScreenshotWatcherService : Service() {
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (
             isNotificationVisible &&
-            (key == "wm_mode" || key == "text_wm_text" || key == "watermark_name" || key == "add_timestamp")
+            key != null &&
+            (
+                key == "wm_mode" ||
+                key == "text_wm_text" ||
+                key == "watermark_name" ||
+                key == "add_timestamp" ||
+                key.startsWith("p_trim_") ||
+                key.startsWith("l_trim_")
+            )
         ) {
             getSystemService(NotificationManager::class.java)
                 ?.notify(1001, createNotification(watching = _isRunning.value))
@@ -450,21 +458,29 @@ class ScreenshotWatcherService : Service() {
         val hasImage = File(filesDir, "watermark.png").exists()
         val hasText = prefs.readTextWatermark().hasText
         val hasAnyWm = hasImage || hasText
+        val addTimestamp = prefs.getBoolean("add_timestamp", false)
+        val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
         val activeWmMode = prefs.readWatermarkMode(hasImageFile = hasImage)
         val wmLabel = when (activeWmMode) {
             "image" -> if (hasImage) "Image" else "None"
             "text" -> if (hasText) "Text" else "None"
             else -> "None"
         }
-        val statusText = when {
-            watching && hasAnyWm -> "Ready · WM: ${wmLabel}"
-            watching -> "Ready for a new screenshot."
-            hasAnyWm -> "Auto-Edit stopped · WM: ${wmLabel}"
-            else -> "Auto-Edit stopped."
+        val wmDetailLabel = when {
+            wmLabel == "Image" && addTimestamp -> "Image + Timestamp"
+            wmLabel == "Image" -> "Image"
+            wmLabel == "Text" && addTimestamp -> "Text + Timestamp"
+            wmLabel == "Text" -> "Text"
+            addTimestamp -> "Timestamp only"
+            hasAnyTrim -> "Crop only"
+            else -> "None"
         }
+        val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit stopped."
+        val expandedText = "${statusText}\nWatermark: ${wmDetailLabel}"
         val builder = NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
             .setContentText(statusText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
             .setContentIntent(openPendingIntent)
@@ -479,7 +495,7 @@ class ScreenshotWatcherService : Service() {
                 cycleWmIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(0, "WM: ${wmLabel}", cycleWmPendingIntent)
+            builder.addAction(0, wmLabel, cycleWmPendingIntent)
         }
         return builder
             .addAction(0, "Exit", exitPendingIntent)
