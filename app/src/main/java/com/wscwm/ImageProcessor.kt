@@ -147,6 +147,20 @@ object ImageProcessor {
     fun sanitizeWatermarkText(raw: String): String =
         raw.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").take(TEXT_WATERMARK_MAX_LENGTH)
 
+    fun availableWatermarkModes(hasImage: Boolean, hasText: Boolean): List<String> =
+        buildList {
+            add("none")
+            if (hasImage) add("image")
+            if (hasText) add("text")
+        }
+
+    fun nextWatermarkMode(currentMode: String, hasImage: Boolean, hasText: Boolean): String {
+        val modes = availableWatermarkModes(hasImage, hasText)
+        if (modes.size <= 1) return "none"
+        val idx = modes.indexOf(currentMode)
+        return modes[(idx + 1) % modes.size]
+    }
+
     fun buildTextWatermarkLabel(
         text: String,
         addTimestamp: Boolean,

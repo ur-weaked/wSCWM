@@ -10,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -44,6 +45,7 @@ class ScreenshotWatcherService : Service() {
     companion object {
         const val ACTION_START_AUTO_EDIT = "com.wscwm.ACTION_START_AUTO_EDIT"
         const val ACTION_STOP_AUTO_EDIT = "com.wscwm.ACTION_STOP_AUTO_EDIT"
+        const val ACTION_CYCLE_WATERMARK = "com.wscwm.ACTION_CYCLE_WATERMARK"
         const val ACTION_EXIT_APP = "com.wscwm.ACTION_EXIT_APP"
         const val BROADCAST_EXIT_APP = "com.wscwm.BROADCAST_EXIT_APP"
         private val _isRunning = MutableStateFlow(false)
@@ -56,6 +58,17 @@ class ScreenshotWatcherService : Service() {
     private var handlerThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
     private var observer: ContentObserver? = null
+    private lateinit var prefs: SharedPreferences
+    private var isNotificationVisible = false
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (
+            isNotificationVisible &&
+            (key == "wm_mode" || key == "text_wm_text" || key == "watermark_name" || key == "add_timestamp")
+        ) {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(1001, createNotification(watching = _isRunning.value))
+        }
+    }
 
     private data class MediaCandidate(val id: Long, val displayName: String)
 
@@ -65,7 +78,8 @@ class ScreenshotWatcherService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         val saved = prefs.getStringSet("processed_ids", emptySet()) ?: emptySet()
         processedIds.addAll(saved.mapNotNull { it.toLongOrNull() })
 
@@ -75,6 +89,7 @@ class ScreenshotWatcherService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_EXIT_APP) {
+            isNotificationVisible = false
             _isRunning.value = false
             unregisterObserver()
             sendBroadcast(Intent(BROADCAST_EXIT_APP).setPackage(packageName))
@@ -83,12 +98,24 @@ class ScreenshotWatcherService : Service() {
             return START_NOT_STICKY
         }
         createNotificationChannel()
+        if (intent?.action == ACTION_CYCLE_WATERMARK) {
+            val hasImage = File(filesDir, "watermark.png").exists()
+            val hasText = prefs.readTextWatermark().hasText
+            val currentMode = prefs.readWatermarkMode(hasImageFile = hasImage)
+            val nextMode = ImageProcessor.nextWatermarkMode(currentMode, hasImage, hasText)
+            prefs.edit().putString("wm_mode", nextMode).apply()
+            isNotificationVisible = true
+            startForeground(1001, createNotification(watching = _isRunning.value))
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP_AUTO_EDIT) {
             _isRunning.value = false
             unregisterObserver()
+            isNotificationVisible = true
             startForeground(1001, createNotification(watching = false))
             return START_STICKY
         }
+        isNotificationVisible = true
         startForeground(1001, createNotification(watching = true))
         if (!_isRunning.value) {
             watcherStartedAtSec = System.currentTimeMillis() / 1000L
@@ -420,13 +447,41 @@ class ScreenshotWatcherService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(this, "watcher_channel")
+        val hasImage = File(filesDir, "watermark.png").exists()
+        val hasText = prefs.readTextWatermark().hasText
+        val hasAnyWm = hasImage || hasText
+        val activeWmMode = prefs.readWatermarkMode(hasImageFile = hasImage)
+        val wmLabel = when (activeWmMode) {
+            "image" -> if (hasImage) "Image" else "None"
+            "text" -> if (hasText) "Text" else "None"
+            else -> "None"
+        }
+        val statusText = when {
+            watching && hasAnyWm -> "Ready · WM: ${wmLabel}"
+            watching -> "Ready for a new screenshot."
+            hasAnyWm -> "Auto-Edit stopped · WM: ${wmLabel}"
+            else -> "Auto-Edit stopped."
+        }
+        val builder = NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
-            .setContentText(if (watching) "Ready for a new screenshot." else "Auto-Edit stopped.")
+            .setContentText(statusText)
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
             .setContentIntent(openPendingIntent)
             .addAction(0, if (watching) "Stop" else "Start", togglePendingIntent)
+        if (hasAnyWm) {
+            val cycleWmIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+                action = ACTION_CYCLE_WATERMARK
+            }
+            val cycleWmPendingIntent = PendingIntent.getService(
+                this,
+                4,
+                cycleWmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "WM: ${wmLabel}", cycleWmPendingIntent)
+        }
+        return builder
             .addAction(0, "Exit", exitPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -435,6 +490,10 @@ class ScreenshotWatcherService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isNotificationVisible = false
+        if (::prefs.isInitialized) {
+            prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        }
         _isRunning.value = false
         scanSignals.close()
         unregisterObserver()
