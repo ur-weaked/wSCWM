@@ -1,0 +1,9 @@
+4.2.4
+
+Added & Improved
+- Added a WM: None / Image / Text toggle button to the Auto-Edit notification (skips unconfigured modes and updates status text).
+- Save buttons and amber Unsaved notes now appear only when settings change (removes redundant inline "Saved" notes).
+- Advanced Options hides Margin when no watermark or timestamp is active.
+
+Fixed
+- Blocked saving Image or Text watermark modes before an image or text is set.
