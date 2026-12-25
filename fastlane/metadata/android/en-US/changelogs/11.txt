@@ -1,0 +1,7 @@
+4.3.0
+
+Improved
+- Faster processing in large folders by looking up screenshots directly and ignoring other folders.
+- Refreshed Quick Settings popup with background blur, sliding watermark selector, and Timestamp switch.
+- Simplified tile titles to Paused or active state (Crop only, Image, Text, Timestamp).
+- Switched Stop to Pause wording and added a one-tap Add Quick Settings Tile button.

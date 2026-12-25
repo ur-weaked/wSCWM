@@ -66,7 +66,6 @@ class ScreenshotTileService : TileService() {
         val hasText = prefs.readTextWatermark().hasText
         val activeMode = prefs.readWatermarkMode(hasImageFile = hasImage)
         val addTimestamp = prefs.getBoolean("add_timestamp", false)
-        val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
         val modeLabel = ImageProcessor.resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
         val iconRes = when {
             modeLabel == "Image" && addTimestamp -> R.drawable.ic_qs_image_dot
@@ -76,18 +75,20 @@ class ScreenshotTileService : TileService() {
             addTimestamp -> R.drawable.ic_qs_timestamp
             else -> R.drawable.ic_stat_cwm
         }
-        tile.label = "Screenshot CWM"
-        tile.icon = Icon.createWithResource(this, iconRes)
-        tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val detail = ImageProcessor.formatWatermarkStateLabel(
+        tile.label = if (running) {
+            ImageProcessor.formatQuickTileLabel(
                 activeMode = activeMode,
                 hasImage = hasImage,
                 hasText = hasText,
-                addTimestamp = addTimestamp,
-                hasAnyTrim = hasAnyTrim
+                addTimestamp = addTimestamp
             )
-            tile.subtitle = if (running) detail else "Stopped"
+        } else {
+            "Paused"
+        }
+        tile.icon = Icon.createWithResource(this, iconRes)
+        tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = null
         }
         tile.updateTile()
     }

@@ -221,6 +221,23 @@ object ImageProcessor {
         }
     }
 
+    fun formatQuickTileLabel(
+        activeMode: String,
+        hasImage: Boolean,
+        hasText: Boolean,
+        addTimestamp: Boolean
+    ): String {
+        val label = resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
+        return when {
+            label == "Image" && addTimestamp -> "Image + TS"
+            label == "Image" -> "Image"
+            label == "Text" && addTimestamp -> "Text + TS"
+            label == "Text" -> "Text"
+            addTimestamp -> "Timestamp"
+            else -> "Crop only"
+        }
+    }
+
     fun requestQuickTileUpdate(context: Context) {
         try {
             TileService.requestListeningState(

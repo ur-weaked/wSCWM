@@ -2,13 +2,16 @@ package com.wscwm
 
 import android.Manifest
 import android.app.Activity
+import android.app.StatusBarManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,12 +28,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,6 +94,13 @@ private data class TrimFieldInputs(
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_EXPAND_SECTION = "com.wscwm.EXTRA_EXPAND_SECTION"
+    }
+
+    private val pendingExpandSection = mutableStateOf<String?>(null)
+    private val pendingExpandToken = mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
@@ -100,6 +113,7 @@ class MainActivity : ComponentActivity() {
             )
         )
         super.onCreate(savedInstanceState)
+        consumeLaunchIntent(intent)
         setContent {
             val colorScheme = if (isSystemInDarkTheme()) AppDarkColorScheme else AppLightColorScheme
 
@@ -108,16 +122,39 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    ScreenshotCropperScreen()
+                    ScreenshotCropperScreen(
+                        requestedSection = pendingExpandSection.value,
+                        requestedToken = pendingExpandToken.value,
+                        onSectionRequestHandled = { pendingExpandSection.value = null }
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeLaunchIntent(intent)
+    }
+
+    private fun consumeLaunchIntent(intent: Intent?) {
+        val section = intent?.getStringExtra(EXTRA_EXPAND_SECTION)
+        if (!section.isNullOrBlank()) {
+            pendingExpandSection.value = section
+            pendingExpandToken.value += 1
+            intent.removeExtra(EXTRA_EXPAND_SECTION)
+        }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ScreenshotCropperScreen() {
+fun ScreenshotCropperScreen(
+    requestedSection: String? = null,
+    requestedToken: Int = 0,
+    onSectionRequestHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     val (detectedScreenW, detectedScreenH) = remember { ImageProcessor.getDeviceScreenSize(context) }
@@ -130,16 +167,30 @@ fun ScreenshotCropperScreen() {
     var showUnsavedStartDialog by remember { mutableStateOf(false) }
     var showEnlargedPreview by remember { mutableStateOf(false) }
 
-    var expandFolder by remember { mutableStateOf(false) }
-    var expandTrim by remember { mutableStateOf(true) }
-    var expandWatermark by remember { mutableStateOf(false) }
+    var folderUriStr by remember { mutableStateOf(prefs.getString("tree_uri", null)) }
+    val isInitialSetup = remember { folderUriStr == null }
+    var expandFolder by remember { mutableStateOf(requestedSection == null && isInitialSetup) }
+    var expandTrim by remember { mutableStateOf(requestedSection == null && isInitialSetup) }
+    var expandWatermark by remember { mutableStateOf(requestedSection == "watermark") }
     var expandAdvanced by remember { mutableStateOf(false) }
     var expandCustomMargin by remember { mutableStateOf(false) }
     var expandNotifControls by remember { mutableStateOf(false) }
     var expandCustomScreen by remember { mutableStateOf(false) }
     var wmDropdownExpanded by remember { mutableStateOf(false) }
+    val watermarkBringIntoView = remember { BringIntoViewRequester() }
 
-    var folderUriStr by remember { mutableStateOf(prefs.getString("tree_uri", null)) }
+    LaunchedEffect(requestedSection, requestedToken) {
+        if (requestedSection == "watermark") {
+            expandFolder = false
+            expandTrim = false
+            expandWatermark = true
+            expandAdvanced = false
+            kotlinx.coroutines.delay(180)
+            watermarkBringIntoView.bringIntoView()
+            onSectionRequestHandled()
+        }
+    }
+
     val previewFile = remember { File(context.filesDir, "preview_screenshot.png") }
     var previewBitmap by remember { mutableStateOf(loadBitmap(previewFile)) }
     var previewSize by remember { mutableStateOf(previewBitmap?.let { it.width to it.height }) }
@@ -660,6 +711,7 @@ fun ScreenshotCropperScreen() {
                     add(if (savedWmMode == "text") "Timestamp" else "Timestamp · ${savedTsLabel}")
                 }
             }.joinToString(" + ").ifEmpty { "None (crops only)" }
+            Box(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(watermarkBringIntoView)) {
             CollapsibleGlassCard(
                 title = "Watermark",
                 summary = watermarkSummary,
@@ -957,6 +1009,7 @@ fun ScreenshotCropperScreen() {
                     }
                 }
             }
+            }
 
             val isAutoScreen = savedRefW == detectedScreenW && savedRefH == detectedScreenH
             val screenSummary = "${savedRefW} × ${savedRefH} px (${if (isAutoScreen) "Auto" else "Custom"})"
@@ -1105,7 +1158,7 @@ fun ScreenshotCropperScreen() {
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
-                            text = "Notification Controls",
+                            text = "Notification & Quick Tile",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -1154,7 +1207,7 @@ fun ScreenshotCropperScreen() {
                         }
 
                         CircularToggleRow(
-                            title = "Stop / Start",
+                            title = "Pause / Start",
                             checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER),
                             enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER) || !atMax,
                             onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_POWER, it) }
@@ -1166,6 +1219,37 @@ fun ScreenshotCropperScreen() {
                             enabled = notifHasWm || !atMax,
                             onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_WATERMARK, it) }
                         )
+
+                        AnimatedVisibility(visible = notifHasWm) {
+                            Column(
+                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Watermark button behavior",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OrientationChip(
+                                        label = "Toggle",
+                                        selected = notifWmActionMode == "cycle",
+                                        onClick = {
+                                            notifWmActionMode = "cycle"
+                                            prefs.edit().putString("notif_wm_action_mode", "cycle").apply()
+                                        }
+                                    )
+                                    OrientationChip(
+                                        label = "Popup",
+                                        selected = notifWmActionMode == "popup",
+                                        onClick = {
+                                            notifWmActionMode = "popup"
+                                            prefs.edit().putString("notif_wm_action_mode", "popup").apply()
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
                         CircularToggleRow(
                             title = "Timestamp",
@@ -1181,35 +1265,38 @@ fun ScreenshotCropperScreen() {
                             onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_EXIT, it) }
                         )
 
-                        AnimatedVisibility(visible = notifHasWm) {
-                            Column(
-                                modifier = Modifier.padding(top = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Watermark button behavior",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                val wmBehaviorOptions = listOf("cycle" to "Toggle", "popup" to "Popup")
-                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                    wmBehaviorOptions.forEachIndexed { index, (value, label) ->
-                                        SegmentedButton(
-                                            selected = notifWmActionMode == value,
-                                            onClick = {
-                                                notifWmActionMode = value
-                                                prefs.edit().putString("notif_wm_action_mode", value).apply()
-                                            },
-                                            shape = SegmentedButtonDefaults.itemShape(
-                                                index = index,
-                                                count = wmBehaviorOptions.size
-                                            )
-                                        ) {
-                                            Text(text = label, maxLines = 1)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            OutlinedButton(
+                                onClick = {
+                                    val sbm = context.getSystemService(StatusBarManager::class.java)
+                                    sbm?.requestAddTileService(
+                                        ComponentName(context, ScreenshotTileService::class.java),
+                                        "Screenshot CWM",
+                                        Icon.createWithResource(context, R.drawable.ic_stat_cwm),
+                                        ContextCompat.getMainExecutor(context)
+                                    ) { result ->
+                                        val msg = when (result) {
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Quick Settings tile added"
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Quick Settings tile is already added"
+                                            else -> null
+                                        }
+                                        if (msg != null) {
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                         }
                                     }
-                                }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Add Quick Settings Tile")
                             }
+                        } else {
+                            Text(
+                                text = "Add the Screenshot CWM tile from your Quick Settings edit menu.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
