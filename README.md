@@ -54,7 +54,7 @@ Tap **Start Auto-Edit** at the bottom when you're ready.
 Open **Advanced Options** for extra customization:
 - **Custom Watermark Margin:** Adjust how far corner watermarks sit from the cropped edge (set to zero for flush alignment).
 - **Play a sound after image is copied:** On by default to play a short chime after copying; stays quiet when your phone is on Silent or Vibrate.
-- **Notification & Quick Tile:** Choose up to 3 buttons for the notification bar (**Pause / Start**, **Watermark**, **Timestamp**, **Exit**), pick **Toggle** or **Popup** for the **Watermark** button, and add the Quick Settings tile with one tap on Android 13+.
+- **Notification & Quick Tile:** Choose whether tapping the notification opens the app or the quick watermark popup, pick up to 3 notification action pills (**Pause / Start**, **WM Toggle**, **WM Popup**, **Timestamp**, **Exit**), and add the Quick Settings tile with one tap on Android 13+.
 - **Set Custom Screen Size:** Your phone's resolution is detected automatically so smaller captures skip cropping while fullscreen and long screenshots get trimmed. Expand this only if you want to set a custom size.
 
 ## Permissions & Privacy
