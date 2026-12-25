@@ -12,8 +12,8 @@ android {
         applicationId = "com.wscwm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "4.2.8"
+        versionCode = 11
+        versionName = "4.3.0"
     }
 
     val keystoreFile = System.getenv("ANDROID_KEYSTORE_PATH")

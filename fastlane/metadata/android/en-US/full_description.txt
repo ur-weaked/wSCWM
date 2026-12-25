@@ -9,6 +9,6 @@ Features:
 - Live preview on your real screenshots before starting Auto-Edit.
 - Image and Text watermarks with single placement or repeating patterns, plus optional Timestamp.
 - Quick Settings tile with active-state icons and a compact long-press picker popup.
-- Customizable notification controls (up to 3 buttons: Stop / Start, Watermark, Timestamp, Exit).
+- Customizable notification controls (up to 3 buttons: Pause / Start, Watermark, Timestamp, Exit).
 - Supports Android monochrome themed launcher icons.
 - Copy confirmation chime that respects Silent and Vibrate modes.

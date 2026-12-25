@@ -224,10 +224,22 @@ class ScreenshotWatcherService : Service() {
             MediaStore.Images.Media.DATE_MODIFIED
         )
 
-        val selectionClause = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "${MediaStore.Images.Media.DATE_MODIFIED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%' AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+        val relativeFolderPath = extractRelativeFolderPath(rootTreeUri)
+        val filterByRelativePath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && relativeFolderPath != null
+
+        val selectionClause = buildString {
+            append("${MediaStore.Images.Media.DATE_MODIFIED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%'")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                append(" AND ${MediaStore.MediaColumns.IS_PENDING} = 0")
+            }
+            if (filterByRelativePath) {
+                append(" AND ${MediaStore.Images.Media.RELATIVE_PATH} = ?")
+            }
+        }
+        val selectionArgs = if (filterByRelativePath) {
+            arrayOf(minModifiedSec.toString(), relativeFolderPath!!)
         } else {
-            "${MediaStore.Images.Media.DATE_MODIFIED} >= ? AND ${MediaStore.Images.Media.MIME_TYPE} LIKE 'image/%'"
+            arrayOf(minModifiedSec.toString())
         }
 
         val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -235,7 +247,7 @@ class ScreenshotWatcherService : Service() {
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selectionClause)
                 putStringArray(
                     android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                    arrayOf(minModifiedSec.toString())
+                    selectionArgs
                 )
                 putStringArray(
                     android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
@@ -255,7 +267,7 @@ class ScreenshotWatcherService : Service() {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selectionClause,
-                arrayOf(minModifiedSec.toString()),
+                selectionArgs,
                 "${MediaStore.Images.Media.DATE_MODIFIED} DESC, ${MediaStore.Images.Media._ID} DESC"
             )
         }
@@ -282,10 +294,9 @@ class ScreenshotWatcherService : Service() {
         var targetDocUri: Uri? = null
         val staleBurstIds = mutableListOf<Long>()
 
-        for (attempt in 1..4) {
-            val treeFiles = listTreeDocumentsByName(rootTreeUri)
+        for (attempt in 1..2) {
             for (candidate in candidates) {
-                val matchedUri = treeFiles[candidate.displayName]
+                val matchedUri = resolveDirectDocumentUri(rootTreeUri, candidate.displayName)
                 if (matchedUri != null) {
                     if (chosenCandidate == null) {
                         chosenCandidate = candidate
@@ -295,8 +306,22 @@ class ScreenshotWatcherService : Service() {
                     }
                 }
             }
+            if (chosenCandidate == null) {
+                val treeFiles = listTreeDocumentsByName(rootTreeUri)
+                for (candidate in candidates) {
+                    val matchedUri = treeFiles[candidate.displayName]
+                    if (matchedUri != null) {
+                        if (chosenCandidate == null) {
+                            chosenCandidate = candidate
+                            targetDocUri = matchedUri
+                        } else {
+                            staleBurstIds.add(candidate.id)
+                        }
+                    }
+                }
+            }
             if (chosenCandidate != null) break
-            if (attempt < 4) delay(250)
+            if (attempt < 2) delay(200)
         }
 
         val chosen = chosenCandidate ?: return
@@ -388,6 +413,34 @@ class ScreenshotWatcherService : Service() {
         try {
             release()
         } catch (_: Exception) {
+        }
+    }
+
+    private fun extractRelativeFolderPath(treeUri: Uri): String? {
+        return try {
+            val docId = DocumentsContract.getTreeDocumentId(treeUri)
+            if (!docId.startsWith("primary:")) return null
+            val rel = docId.removePrefix("primary:").trim('/')
+            if (rel.isEmpty()) null else "${rel}/"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun resolveDirectDocumentUri(treeUri: Uri, displayName: String): Uri? {
+        return try {
+            val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, "${treeDocId}/${displayName}")
+            val exists = contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null
+            )?.use { cursor -> cursor.moveToFirst() } == true
+            if (exists) docUri else null
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -488,7 +541,7 @@ class ScreenshotWatcherService : Service() {
         )
         val enabledActions = prefs.readNotifActions()
         val wmActionMode = prefs.readNotifWmActionMode()
-        val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit stopped."
+        val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit paused."
         val expandedText = "${statusText}\nWatermark: ${wmDetailLabel}"
         val builder = NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
@@ -498,7 +551,7 @@ class ScreenshotWatcherService : Service() {
             .setColor(0xFF348658.toInt())
             .setContentIntent(openPendingIntent)
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_POWER)) {
-            builder.addAction(0, if (watching) "Stop" else "Start", togglePendingIntent)
+            builder.addAction(0, if (watching) "Pause" else "Start", togglePendingIntent)
         }
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)) {
             if (wmActionMode == "popup") {

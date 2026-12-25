@@ -2,7 +2,7 @@
 
 # Screenshot CWM
 
-**4.2.8 • weaked**  
+**4.3.0 • weaked**  
 Screenshot Crop, Watermark.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-348658.svg)](LICENSE)
@@ -27,11 +27,11 @@ Get the latest signed app installer from [**GitHub Releases**](https://github.co
 
 ## What It Does
 - **Cleans up fullscreen & long scrolling screenshots:** Removes the top, bottom, left, or right edges you choose. Long scrolling screenshots work smoothly and process right after you finish saving.
-- **Fast back-to-back captures:** Each new screenshot is processed as soon as it finishes saving (if multiple finish in the same instant, only the newest one is handled).
+- **Fast even with huge screenshot folders:** Looks up each new screenshot directly instead of scanning the entire folder, and ignores images saved in other folders right away.
 - **Leaves smaller screenshots untouched:** Captures smaller than your screen skip cropping automatically while still adding your watermark or timestamp and copying to your clipboard.
 - **Image & Text watermarks + Timestamp:** Switch easily between a PNG logo and a customizable text watermark (colors, shadow, outline, size, opacity, and single or repeating layouts). Turn on **Add Timestamp** to stamp the date and time on its own or directly beside your text watermark.
-- **Quick Settings tile & popup picker:** Add the **Screenshot CWM** tile to your Quick Settings shade to start or pause Auto-Edit with one tap. The icon reflects your active watermark (with a dot when Timestamp is enabled). Long-press the tile to open a compact system-themed popup to change your watermark or Timestamp instantly.
-- **Customizable notification controls:** The ongoing notification shows when Auto-Edit is ready, reveals your active watermark state when expanded, and lets you choose up to 3 quick buttons (**Stop / Start**, **Watermark**, **Timestamp**, and **Exit**). You can also pick whether the **Watermark** button cycles modes directly or opens the quick popup.
+- **Quick Settings tile & blurred popup picker:** Add the **Screenshot CWM** tile to start or pause Auto-Edit with one tap. The tile shows **Paused** or your active state (**Crop only**, **Image**, **Image + TS**, **Text**, **Text + TS**, or **Timestamp**) with matching crop-bracket icons. Long-press the tile to open a sleek, blurred system-themed popup with a smooth sliding watermark selector and Timestamp switch.
+- **Customizable notification controls:** The ongoing notification shows when Auto-Edit is ready, reveals your active watermark state when expanded, and lets you choose up to 3 quick buttons (**Pause / Start**, **Watermark**, **Timestamp**, and **Exit**). You can also pick whether the **Watermark** button cycles modes directly or opens the quick popup.
 - **Ready to paste + confirmation sound:** Copies the finished screenshot straight to your clipboard and plays a short chime by default (respects Silent and Vibrate).
 - **Themed app icon:** Supports Android monochrome themed launcher icons.
 - **100% offline:** Zero internet access, zero ads, and zero tracking. Everything stays on your phone.
@@ -54,7 +54,7 @@ Tap **Start Auto-Edit** at the bottom when you're ready.
 Open **Advanced Options** for extra customization:
 - **Custom Watermark Margin:** Adjust how far corner watermarks sit from the cropped edge (set to zero for flush alignment).
 - **Play a sound after image is copied:** On by default to play a short chime after copying; stays quiet when your phone is on Silent or Vibrate.
-- **Notification Controls:** Choose up to 3 buttons for the notification bar (**Stop / Start**, **Watermark**, **Timestamp**, **Exit**) and decide whether the **Watermark** button cycles modes directly or opens the quick popup.
+- **Notification & Quick Tile:** Choose up to 3 buttons for the notification bar (**Pause / Start**, **Watermark**, **Timestamp**, **Exit**), pick **Toggle** or **Popup** for the **Watermark** button, and add the Quick Settings tile with one tap on Android 13+.
 - **Set Custom Screen Size:** Your phone's resolution is detected automatically so smaller captures skip cropping while fullscreen and long screenshots get trimmed. Expand this only if you want to set a custom size.
 
 ## Permissions & Privacy
