@@ -1,13 +1,14 @@
-Screenshot CWM (Crop, Watermark) is a 100% offline Android utility with zero internet permission.
+Screenshot CWM is a 100% offline Android utility that keeps your screenshots clean and ready to share.
 
-It automatically detects new screenshots in your chosen folder, trims unwanted status and navigation bars from fullscreen and long scrolling screenshots, optionally overlays an Image (.PNG) or Text watermark (plus optional timestamp), copies the processed image to your clipboard, and plays a confirmation chime.
+It automatically watches your chosen Screenshots folder, trims unwanted status and navigation bars from fullscreen and long scrolling screenshots, optionally adds an image or text watermark and timestamp, copies the finished image to your clipboard, and plays a short chime.
 
 Features:
-- Completely offline: zero internet permission, no trackers, no analytics.
-- Portrait and Landscape 4-edge pixel trims (Top, Bottom, Left, Right).
-- Automatic crop bypass for partial captures smaller than your screen size (auto-detected or customizable under Advanced Options) while still applying watermarks and clipboard copy.
-- Live alignment preview on your real screenshots before starting Auto-Edit.
-- PNG and Text watermark overlays (Single layout at Top/Bottom corners, Center, or Custom X/Y, plus Repeating diagonal tile layout with rotation and spacing).
-- Optional monospace timestamp overlay (ddMMMyy HH:mm) at Top Center or Bottom Center, or appended directly onto Text watermarks.
-- Confirmation sound when an image is copied (enabled by default; respects phone Silent/Vibrate mode).
-- Ongoing notification with tap-to-open, Stop/Start pause-resume controls, and Exit.
+- Completely offline: zero internet permission, no ads, and no tracking.
+- Separate Portrait and Landscape trims for Top, Bottom, Left, and Right edges.
+- Automatically skips cropping on partial screenshots smaller than your screen while still applying watermarks and clipboard copy.
+- Live preview on your real screenshots before starting Auto-Edit.
+- Image and Text watermarks with single placement or repeating patterns, plus optional Timestamp.
+- Quick Settings tile with active-state icons and a compact long-press picker popup.
+- Customizable notification controls (up to 3 buttons: Stop / Start, Watermark, Timestamp, Exit).
+- Supports Android monochrome themed launcher icons.
+- Copy confirmation chime that respects Silent and Vibrate modes.

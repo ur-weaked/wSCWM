@@ -1,0 +1,94 @@
+package com.wscwm
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import androidx.core.content.ContextCompat
+import java.io.File
+
+class ScreenshotTileService : TileService() {
+
+    override fun onStartListening() {
+        super.onStartListening()
+        refreshTile()
+    }
+
+    override fun onClick() {
+        super.onClick()
+        val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val running = ScreenshotWatcherService.isRunning.value
+        if (running) {
+            val stopIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+                action = ScreenshotWatcherService.ACTION_STOP_AUTO_EDIT
+            }
+            startService(stopIntent)
+            updateTileState(running = false)
+            return
+        }
+        val treeUri = prefs.getString("tree_uri", null)
+        if (treeUri.isNullOrBlank()) {
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val pendingIntent = PendingIntent.getActivity(
+                    this,
+                    10,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                startActivityAndCollapse(pendingIntent)
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(openIntent)
+            }
+            return
+        }
+        val startIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+            action = ScreenshotWatcherService.ACTION_START_AUTO_EDIT
+        }
+        ContextCompat.startForegroundService(this, startIntent)
+        updateTileState(running = true)
+    }
+
+    private fun refreshTile() {
+        updateTileState(running = ScreenshotWatcherService.isRunning.value)
+    }
+
+    private fun updateTileState(running: Boolean) {
+        val tile = qsTile ?: return
+        val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val hasImage = File(filesDir, "watermark.png").exists()
+        val hasText = prefs.readTextWatermark().hasText
+        val activeMode = prefs.readWatermarkMode(hasImageFile = hasImage)
+        val addTimestamp = prefs.getBoolean("add_timestamp", false)
+        val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
+        val modeLabel = ImageProcessor.resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
+        val iconRes = when {
+            modeLabel == "Image" && addTimestamp -> R.drawable.ic_qs_image_dot
+            modeLabel == "Image" -> R.drawable.ic_qs_image
+            modeLabel == "Text" && addTimestamp -> R.drawable.ic_qs_text_dot
+            modeLabel == "Text" -> R.drawable.ic_qs_text
+            addTimestamp -> R.drawable.ic_qs_timestamp
+            else -> R.drawable.ic_stat_cwm
+        }
+        tile.label = "Screenshot CWM"
+        tile.icon = Icon.createWithResource(this, iconRes)
+        tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val detail = ImageProcessor.formatWatermarkStateLabel(
+                activeMode = activeMode,
+                hasImage = hasImage,
+                hasText = hasText,
+                addTimestamp = addTimestamp,
+                hasAnyTrim = hasAnyTrim
+            )
+            tile.subtitle = if (running) detail else "Stopped"
+        }
+        tile.updateTile()
+    }
+}

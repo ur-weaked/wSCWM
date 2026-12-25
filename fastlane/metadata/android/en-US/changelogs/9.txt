@@ -1,9 +1,9 @@
 4.2.4
 
 Added & Improved
-- Added a None / Image / Text toggle button to the Auto-Edit notification (skips unset modes).
-- Collapsed notification reads "Ready for the next screenshot."; expanded shows Watermark status (incl. Timestamp only & Crop only).
-- Save buttons and amber Unsaved notes appear only when edits are pending; Crop Trim uses a 0 placeholder.
+- Added a watermark toggle button to the Auto-Edit notification.
+- Expanded notification shows your active watermark and Timestamp status.
+- Save buttons now appear only when you have unsaved edits, and empty Crop Trim fields use a cleaner placeholder.
 
 Fixed
-- Blocked saving Image or Text watermark modes before an image or text is set.
+- Prevented saving Image or Text mode before setting one up.

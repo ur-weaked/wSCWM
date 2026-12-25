@@ -46,6 +46,7 @@ class ScreenshotWatcherService : Service() {
         const val ACTION_START_AUTO_EDIT = "com.wscwm.ACTION_START_AUTO_EDIT"
         const val ACTION_STOP_AUTO_EDIT = "com.wscwm.ACTION_STOP_AUTO_EDIT"
         const val ACTION_CYCLE_WATERMARK = "com.wscwm.ACTION_CYCLE_WATERMARK"
+        const val ACTION_TOGGLE_TIMESTAMP = "com.wscwm.ACTION_TOGGLE_TIMESTAMP"
         const val ACTION_EXIT_APP = "com.wscwm.ACTION_EXIT_APP"
         const val BROADCAST_EXIT_APP = "com.wscwm.BROADCAST_EXIT_APP"
         private val _isRunning = MutableStateFlow(false)
@@ -62,19 +63,23 @@ class ScreenshotWatcherService : Service() {
     private var isNotificationVisible = false
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (
-            isNotificationVisible &&
             key != null &&
             (
                 key == "wm_mode" ||
                 key == "text_wm_text" ||
                 key == "watermark_name" ||
                 key == "add_timestamp" ||
+                key == "notif_actions" ||
+                key == "notif_wm_action_mode" ||
                 key.startsWith("p_trim_") ||
                 key.startsWith("l_trim_")
             )
         ) {
-            getSystemService(NotificationManager::class.java)
-                ?.notify(1001, createNotification(watching = _isRunning.value))
+            if (isNotificationVisible) {
+                getSystemService(NotificationManager::class.java)
+                    ?.notify(1001, createNotification(watching = _isRunning.value))
+            }
+            ImageProcessor.requestQuickTileUpdate(this)
         }
     }
 
@@ -100,6 +105,7 @@ class ScreenshotWatcherService : Service() {
             isNotificationVisible = false
             _isRunning.value = false
             unregisterObserver()
+            ImageProcessor.requestQuickTileUpdate(this)
             sendBroadcast(Intent(BROADCAST_EXIT_APP).setPackage(packageName))
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -114,6 +120,15 @@ class ScreenshotWatcherService : Service() {
             prefs.edit().putString("wm_mode", nextMode).apply()
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = _isRunning.value))
+            ImageProcessor.requestQuickTileUpdate(this)
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_TOGGLE_TIMESTAMP) {
+            val nextTimestamp = !prefs.getBoolean("add_timestamp", false)
+            prefs.edit().putBoolean("add_timestamp", nextTimestamp).apply()
+            isNotificationVisible = true
+            startForeground(1001, createNotification(watching = _isRunning.value))
+            ImageProcessor.requestQuickTileUpdate(this)
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP_AUTO_EDIT) {
@@ -121,6 +136,7 @@ class ScreenshotWatcherService : Service() {
             unregisterObserver()
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = false))
+            ImageProcessor.requestQuickTileUpdate(this)
             return START_STICKY
         }
         isNotificationVisible = true
@@ -130,6 +146,7 @@ class ScreenshotWatcherService : Service() {
         }
         _isRunning.value = true
         registerObserver()
+        ImageProcessor.requestQuickTileUpdate(this)
         return START_STICKY
     }
 
@@ -461,20 +478,16 @@ class ScreenshotWatcherService : Service() {
         val addTimestamp = prefs.getBoolean("add_timestamp", false)
         val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
         val activeWmMode = prefs.readWatermarkMode(hasImageFile = hasImage)
-        val wmLabel = when (activeWmMode) {
-            "image" -> if (hasImage) "Image" else "None"
-            "text" -> if (hasText) "Text" else "None"
-            else -> "None"
-        }
-        val wmDetailLabel = when {
-            wmLabel == "Image" && addTimestamp -> "Image + Timestamp"
-            wmLabel == "Image" -> "Image"
-            wmLabel == "Text" && addTimestamp -> "Text + Timestamp"
-            wmLabel == "Text" -> "Text"
-            addTimestamp -> "Timestamp only"
-            hasAnyTrim -> "Crop only"
-            else -> "None"
-        }
+        val wmLabel = ImageProcessor.resolveActiveWatermarkLabel(activeWmMode, hasImage, hasText)
+        val wmDetailLabel = ImageProcessor.formatWatermarkStateLabel(
+            activeMode = activeWmMode,
+            hasImage = hasImage,
+            hasText = hasText,
+            addTimestamp = addTimestamp,
+            hasAnyTrim = hasAnyTrim
+        )
+        val enabledActions = prefs.readNotifActions()
+        val wmActionMode = prefs.readNotifWmActionMode()
         val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit stopped."
         val expandedText = "${statusText}\nWatermark: ${wmDetailLabel}"
         val builder = NotificationCompat.Builder(this, "watcher_channel")
@@ -484,21 +497,50 @@ class ScreenshotWatcherService : Service() {
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
             .setContentIntent(openPendingIntent)
-            .addAction(0, if (watching) "Stop" else "Start", togglePendingIntent)
-        if (hasAnyWm) {
-            val cycleWmIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
-                action = ACTION_CYCLE_WATERMARK
+        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_POWER)) {
+            builder.addAction(0, if (watching) "Stop" else "Start", togglePendingIntent)
+        }
+        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)) {
+            if (wmActionMode == "popup") {
+                val popupIntent = Intent(this, QuickWatermarkActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val popupPendingIntent = PendingIntent.getActivity(
+                    this,
+                    6,
+                    popupIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "Watermark", popupPendingIntent)
+            } else if (hasAnyWm) {
+                val cycleWmIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+                    action = ACTION_CYCLE_WATERMARK
+                }
+                val cycleWmPendingIntent = PendingIntent.getService(
+                    this,
+                    4,
+                    cycleWmIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, wmLabel, cycleWmPendingIntent)
             }
-            val cycleWmPendingIntent = PendingIntent.getService(
+        }
+        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP)) {
+            val tsIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+                action = ACTION_TOGGLE_TIMESTAMP
+            }
+            val tsPendingIntent = PendingIntent.getService(
                 this,
-                4,
-                cycleWmIntent,
+                5,
+                tsIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(0, wmLabel, cycleWmPendingIntent)
+            builder.addAction(0, if (addTimestamp) "TS: On" else "TS: Off", tsPendingIntent)
+        }
+        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_EXIT)) {
+            builder.addAction(0, "Exit", exitPendingIntent)
         }
         return builder
-            .addAction(0, "Exit", exitPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .build()
@@ -511,6 +553,7 @@ class ScreenshotWatcherService : Service() {
             prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         }
         _isRunning.value = false
+        ImageProcessor.requestQuickTileUpdate(this)
         scanSignals.close()
         unregisterObserver()
         handlerThread?.quitSafely()

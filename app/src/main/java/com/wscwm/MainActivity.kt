@@ -135,6 +135,7 @@ fun ScreenshotCropperScreen() {
     var expandWatermark by remember { mutableStateOf(false) }
     var expandAdvanced by remember { mutableStateOf(false) }
     var expandCustomMargin by remember { mutableStateOf(false) }
+    var expandNotifControls by remember { mutableStateOf(false) }
     var expandCustomScreen by remember { mutableStateOf(false) }
     var wmDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -183,6 +184,8 @@ fun ScreenshotCropperScreen() {
     var savedWmMargin by remember { mutableStateOf(prefs.readWatermarkMargin()) }
     var wmMarginInput by remember { mutableStateOf(savedWmMargin.toString()) }
     var playDingOnCopy by remember { mutableStateOf(prefs.getBoolean("play_ding_on_copy", true)) }
+    var notifActions by remember { mutableStateOf(prefs.readNotifActions()) }
+    var notifWmActionMode by remember { mutableStateOf(prefs.readNotifWmActionMode()) }
     var hasPermissions by remember { mutableStateOf(checkPermissions(context)) }
     val activityLifecycle = (context as? ComponentActivity)?.lifecycle
     DisposableEffect(activityLifecycle) {
@@ -198,14 +201,31 @@ fun ScreenshotCropperScreen() {
 
     val currentWmMode by rememberUpdatedState(wmMode)
     val currentSavedWmMode by rememberUpdatedState(savedWmMode)
+    val currentAddTimestamp by rememberUpdatedState(addTimestamp)
+    val currentSavedAddTimestamp by rememberUpdatedState(savedAddTimestamp)
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "wm_mode") {
-                val nextMode = prefs.readWatermarkMode(hasImageFile = watermarkFile.exists())
-                if (currentWmMode == currentSavedWmMode) {
-                    wmMode = nextMode
+            when (key) {
+                "wm_mode" -> {
+                    val nextMode = prefs.readWatermarkMode(hasImageFile = watermarkFile.exists())
+                    if (currentWmMode == currentSavedWmMode) {
+                        wmMode = nextMode
+                    }
+                    savedWmMode = nextMode
                 }
-                savedWmMode = nextMode
+                "add_timestamp" -> {
+                    val nextTs = prefs.getBoolean("add_timestamp", false)
+                    if (currentAddTimestamp == currentSavedAddTimestamp) {
+                        addTimestamp = nextTs
+                    }
+                    savedAddTimestamp = nextTs
+                }
+                "notif_actions" -> {
+                    notifActions = prefs.readNotifActions()
+                }
+                "notif_wm_action_mode" -> {
+                    notifWmActionMode = prefs.readNotifWmActionMode()
+                }
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -927,6 +947,7 @@ fun ScreenshotCropperScreen() {
                                             .putString("timestamp_position", timestampPosition)
                                             .apply()
                                     }
+                                    ImageProcessor.requestQuickTileUpdate(context)
                                     Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
                                 }
                             ) {
@@ -1064,6 +1085,134 @@ fun ScreenshotCropperScreen() {
                         prefs.edit().putBoolean("play_ding_on_copy", next).apply()
                     }
                 )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+
+                val notifHasWm = notifActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)
+                val notifSummary = if (notifHasWm) {
+                    "${notifActions.size} / 3 buttons · ${if (notifWmActionMode == "popup") "Popup" else "Toggle"}"
+                } else {
+                    "${notifActions.size} / 3 buttons"
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { expandNotifControls = !expandNotifControls }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Notification Controls",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (!expandNotifControls) {
+                            Text(
+                                text = notifSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    ExpandChevron(expanded = expandNotifControls)
+                }
+
+                AnimatedVisibility(visible = expandNotifControls) {
+                    val atMax = notifActions.size >= ImageProcessor.NOTIF_MAX_ACTIONS
+                    fun toggleNotifAction(key: String, checked: Boolean) {
+                        val next = notifActions.toMutableSet()
+                        if (checked) {
+                            if (next.size < ImageProcessor.NOTIF_MAX_ACTIONS) next.add(key)
+                        } else {
+                            next.remove(key)
+                        }
+                        notifActions = next
+                        prefs.edit().putStringSet("notif_actions", next.toSet()).apply()
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Choose up to 3 buttons for the notification bar.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Text(
+                                text = "${notifActions.size} / 3",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        CircularToggleRow(
+                            title = "Stop / Start",
+                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER),
+                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER) || !atMax,
+                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_POWER, it) }
+                        )
+
+                        CircularToggleRow(
+                            title = "Watermark",
+                            checked = notifHasWm,
+                            enabled = notifHasWm || !atMax,
+                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_WATERMARK, it) }
+                        )
+
+                        CircularToggleRow(
+                            title = "Timestamp",
+                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP),
+                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP) || !atMax,
+                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_TIMESTAMP, it) }
+                        )
+
+                        CircularToggleRow(
+                            title = "Exit",
+                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_EXIT),
+                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_EXIT) || !atMax,
+                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_EXIT, it) }
+                        )
+
+                        AnimatedVisibility(visible = notifHasWm) {
+                            Column(
+                                modifier = Modifier.padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Watermark button behavior",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val wmBehaviorOptions = listOf("cycle" to "Toggle", "popup" to "Popup")
+                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                    wmBehaviorOptions.forEachIndexed { index, (value, label) ->
+                                        SegmentedButton(
+                                            selected = notifWmActionMode == value,
+                                            onClick = {
+                                                notifWmActionMode = value
+                                                prefs.edit().putString("notif_wm_action_mode", value).apply()
+                                            },
+                                            shape = SegmentedButtonDefaults.itemShape(
+                                                index = index,
+                                                count = wmBehaviorOptions.size
+                                            )
+                                        ) {
+                                            Text(text = label, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
@@ -1439,6 +1588,7 @@ fun ScreenshotCropperScreen() {
                 savedWmMode = "none"
                 prefs.edit().putString("wm_mode", "none").apply()
                 showClearWatermarkDialog = false
+                ImageProcessor.requestQuickTileUpdate(context)
                 Toast.makeText(context, "Watermark cleared", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showClearWatermarkDialog = false }

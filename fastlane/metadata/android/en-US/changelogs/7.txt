@@ -1,7 +1,7 @@
-4.1.2 (work in progress)
+4.1.2
 
 Added & Improved
-- Added an Add Timestamp toggle (monospace white text with shadow, Top Center or Bottom Center) inside Watermark and Live Preview.
-- Updated the Auto-Edit notification with Stop / Start (keeps notification active while paused) and Exit controls.
-- Added inline "Unsaved" status notes next to each Save button.
-- Updated App Info with a "Get updates" section and GitHub / Obtainium badges.
+- Added an optional Timestamp overlay with Top Center and Bottom Center placement.
+- Added Stop / Start and Exit controls to the Auto-Edit notification.
+- Added clear unsaved indicators next to Save buttons.
+- Added an update section with GitHub and Obtainium links in App Info.
