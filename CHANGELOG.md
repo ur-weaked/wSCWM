@@ -3,11 +3,14 @@
 ## 4.3.0
 **Improved**
 - **Much Faster Large-Folder Processing:** New screenshots are now looked up directly instead of scanning your entire Screenshots folder, and images saved in other folders are ignored right away—eliminating long waits on phones with hundreds or thousands of screenshots.
-- **Refreshed Quick Watermark Popup:** Added soft background blur and slight translucency on supported devices (falling back smoothly to dimming), a subtle left-aligned logo and **Watermark** title, a smooth sliding selector for **None**, **Image**, and **Text**, and a sliding **Timestamp** switch.
+- **Refreshed Quick Watermark Popup:** Added soft background blur and slight translucency on supported devices (falling back smoothly to dimming), a subtle left-aligned logo and **Watermark** title, a smooth sliding selector for **None**, **Image**, and **Text**, a fixed-size preview slot that opens **Watermark** when tapped, and a sliding **Timestamp** switch.
 - **Cleaner Quick Settings Tile:** Shows **Paused** when inactive or your active state (**Crop only**, **Image**, **Image + TS**, **Text**, **Text + TS**, or **Timestamp**) when active, without repeating the app name.
-- **Notification & Quick Tile Settings:** Renamed **Notification Controls** to **Notification & Quick Tile**, added a one-tap **Add Quick Settings Tile** button on Android 13+, and matched **Toggle** / **Popup** buttons directly beneath **Watermark** to the app's pill style.
+- **Notification & Quick Tile Settings:** Choose whether tapping the notification opens the app or the quick popup, pick up to 3 wrapping pill buttons (**Pause / Start**, **WM Toggle**, **WM Popup**, **Timestamp**, **Exit**), and add the Quick Settings tile on Android 13+ with live **Added** status tracking.
 - **Cleaner App Startup:** Opens with **Screenshot Folder** and **Crop Trim** expanded on first setup, starts all sections collapsed once set up for an instant overview, and opens straight to **Watermark** when jumping from the popup's setup hint.
 - **Clearer Pause Wording:** Updated **Stop / Stopped** notification labels to **Pause / Paused**.
+
+**Fixed**
+- **Scrolling Screenshots:** Finished scrolling screenshots are now automatically re-edited and copied to your clipboard instead of being overwritten with the unedited long image.
 
 ## 4.2.8
 **Added & Improved**

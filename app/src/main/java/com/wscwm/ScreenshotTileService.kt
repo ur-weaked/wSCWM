@@ -12,6 +12,23 @@ import java.io.File
 
 class ScreenshotTileService : TileService() {
 
+    override fun onTileAdded() {
+        super.onTileAdded()
+        getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("qs_tile_added", true)
+            .apply()
+        refreshTile()
+    }
+
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("qs_tile_added", false)
+            .apply()
+    }
+
     override fun onStartListening() {
         super.onStartListening()
         refreshTile()

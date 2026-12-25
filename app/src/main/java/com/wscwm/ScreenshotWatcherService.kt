@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 class ScreenshotWatcherService : Service() {
 
@@ -70,6 +71,7 @@ class ScreenshotWatcherService : Service() {
                 key == "watermark_name" ||
                 key == "add_timestamp" ||
                 key == "notif_actions" ||
+                key == "notif_tap_action" ||
                 key == "notif_wm_action_mode" ||
                 key.startsWith("p_trim_") ||
                 key.startsWith("l_trim_")
@@ -83,18 +85,40 @@ class ScreenshotWatcherService : Service() {
         }
     }
 
-    private data class MediaCandidate(val id: Long, val displayName: String)
+    private data class MediaCandidate(
+        val id: Long,
+        val displayName: String,
+        val width: Int,
+        val height: Int,
+        val size: Long
+    )
+
+    private data class ProcessedEntry(
+        val sourceWidth: Int = 0,
+        val sourceHeight: Int = 0,
+        val sourceSize: Long = 0L,
+        val outputWidth: Int = 0,
+        val outputHeight: Int = 0,
+        val outputSize: Long = 0L,
+        val editCount: Int = 0,
+        val legacy: Boolean = false
+    ) {
+        fun encode(id: Long): String = if (legacy) {
+            "${id}:legacy"
+        } else {
+            "${id}:${sourceWidth}:${sourceHeight}:${sourceSize}:${outputWidth}:${outputHeight}:${outputSize}:${editCount}"
+        }
+    }
 
     private var watcherStartedAtSec: Long = 0L
-    private val processedIds = Collections.synchronizedSet(mutableSetOf<Long>())
+    private val processedEntries = ConcurrentHashMap<Long, ProcessedEntry>()
     private val inFlightIds = Collections.synchronizedSet(mutableSetOf<Long>())
 
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
-        val saved = prefs.getStringSet("processed_ids", emptySet()) ?: emptySet()
-        processedIds.addAll(saved.mapNotNull { it.toLongOrNull() })
+        loadProcessedEntries()
 
         handlerThread = HandlerThread("ScreenshotWatcherThread").apply { start() }
         backgroundHandler = Handler(handlerThread!!.looper)
@@ -221,7 +245,10 @@ class ScreenshotWatcherService : Service() {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
-            MediaStore.Images.Media.DATE_MODIFIED
+            MediaStore.Images.Media.DATE_MODIFIED,
+            MediaStore.Images.Media.WIDTH,
+            MediaStore.Images.Media.HEIGHT,
+            MediaStore.MediaColumns.SIZE
         )
 
         val relativeFolderPath = extractRelativeFolderPath(rootTreeUri)
@@ -277,12 +304,20 @@ class ScreenshotWatcherService : Service() {
         cursor?.use {
             val idCol = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameCol = it.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            val widthCol = it.getColumnIndex(MediaStore.Images.Media.WIDTH)
+            val heightCol = it.getColumnIndex(MediaStore.Images.Media.HEIGHT)
+            val sizeCol = it.getColumnIndex(MediaStore.MediaColumns.SIZE)
             while (it.moveToNext()) {
                 val id = it.getLong(idCol)
-                if (!processedIds.contains(id) && !inFlightIds.contains(id)) {
+                if (inFlightIds.contains(id)) continue
+                val width = if (widthCol >= 0) it.getInt(widthCol) else 0
+                val height = if (heightCol >= 0) it.getInt(heightCol) else 0
+                val size = if (sizeCol >= 0) it.getLong(sizeCol) else 0L
+                val existing = processedEntries[id]
+                if (!shouldSkipProcessed(existing, width, height, size)) {
                     val name = it.getString(nameCol)
                     if (!name.isNullOrBlank()) {
-                        candidates.add(MediaCandidate(id, name))
+                        candidates.add(MediaCandidate(id, name, width, height, size))
                     }
                 }
             }
@@ -348,10 +383,24 @@ class ScreenshotWatcherService : Service() {
             )
 
             if (outcome.success) {
-                val idsToMark = mutableListOf(chosen.id)
-                idsToMark.addAll(staleBurstIds)
-                processedIds.addAll(idsToMark)
-                persistProcessedIds(idsToMark)
+                val previous = processedEntries[chosen.id]
+                val nextCount = ((previous?.editCount ?: 0) + 1).coerceAtMost(3)
+                processedEntries[chosen.id] = ProcessedEntry(
+                    sourceWidth = chosen.width,
+                    sourceHeight = chosen.height,
+                    sourceSize = chosen.size,
+                    outputWidth = outcome.outputWidth,
+                    outputHeight = outcome.outputHeight,
+                    outputSize = outcome.outputSize,
+                    editCount = nextCount,
+                    legacy = false
+                )
+                for (burstId in staleBurstIds) {
+                    if (!processedEntries.containsKey(burstId)) {
+                        processedEntries[burstId] = ProcessedEntry(legacy = true)
+                    }
+                }
+                persistProcessedEntries()
 
                 val mediaUri = ContentUris.withAppendedId(
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -467,13 +516,65 @@ class ScreenshotWatcherService : Service() {
         return result
     }
 
-    private fun persistProcessedIds(ids: Collection<Long>) {
-        if (ids.isEmpty()) return
+    private fun shouldSkipProcessed(
+        existing: ProcessedEntry?,
+        width: Int,
+        height: Int,
+        size: Long
+    ): Boolean {
+        if (existing == null) return false
+        if (existing.legacy) return true
+        if (existing.editCount >= 3) return true
+        if (size <= 0L && width <= 0 && height <= 0) return true
+        val matchesSource =
+            width == existing.sourceWidth && height == existing.sourceHeight && size == existing.sourceSize
+        val matchesOutput =
+            width == existing.outputWidth && height == existing.outputHeight && size == existing.outputSize
+        if (matchesSource || matchesOutput) return true
+        if (size > 0L && (size == existing.outputSize || size == existing.sourceSize)) return true
+        return false
+    }
+
+    private fun loadProcessedEntries() {
+        val legacyIds = prefs.getStringSet("processed_ids", emptySet()) ?: emptySet()
+        for (raw in legacyIds) {
+            val id = raw.toLongOrNull() ?: continue
+            processedEntries[id] = ProcessedEntry(legacy = true)
+        }
+        val saved = prefs.getStringSet("processed_fingerprints", emptySet()) ?: emptySet()
+        for (raw in saved) {
+            val parts = raw.split(":")
+            val id = parts.getOrNull(0)?.toLongOrNull() ?: continue
+            if (parts.getOrNull(1) == "legacy") {
+                processedEntries[id] = ProcessedEntry(legacy = true)
+            } else if (parts.size >= 8) {
+                processedEntries[id] = ProcessedEntry(
+                    sourceWidth = parts[1].toIntOrNull() ?: 0,
+                    sourceHeight = parts[2].toIntOrNull() ?: 0,
+                    sourceSize = parts[3].toLongOrNull() ?: 0L,
+                    outputWidth = parts[4].toIntOrNull() ?: 0,
+                    outputHeight = parts[5].toIntOrNull() ?: 0,
+                    outputSize = parts[6].toLongOrNull() ?: 0L,
+                    editCount = parts[7].toIntOrNull() ?: 1,
+                    legacy = false
+                )
+            }
+        }
+    }
+
+    private fun persistProcessedEntries() {
+        if (processedEntries.size > 150) {
+            val keysToRemove = processedEntries.keys.sorted().take(processedEntries.size - 100)
+            keysToRemove.forEach { processedEntries.remove(it) }
+        }
+        val encoded = processedEntries.entries.mapTo(mutableSetOf()) { (id, entry) ->
+            entry.encode(id)
+        }
         val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
-        val currentSet = prefs.getStringSet("processed_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
-        if (currentSet.size > 150) currentSet.clear()
-        ids.forEach { currentSet.add(it.toString()) }
-        prefs.edit().putStringSet("processed_ids", currentSet).apply()
+        prefs.edit()
+            .putStringSet("processed_fingerprints", encoded)
+            .remove("processed_ids")
+            .apply()
     }
 
     private fun createNotificationChannel() {
@@ -539,8 +640,21 @@ class ScreenshotWatcherService : Service() {
             addTimestamp = addTimestamp,
             hasAnyTrim = hasAnyTrim
         )
-        val enabledActions = prefs.readNotifActions()
-        val wmActionMode = prefs.readNotifWmActionMode()
+        val tapAction = prefs.readNotifTapAction()
+        val enabledActions = prefs.readEffectiveNotifActions()
+        val contentPendingIntent = if (tapAction == "popup") {
+            val tapPopupIntent = Intent(this, QuickWatermarkActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            PendingIntent.getActivity(
+                this,
+                7,
+                tapPopupIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            openPendingIntent
+        }
         val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit paused."
         val expandedText = "${statusText}\nWatermark: ${wmDetailLabel}"
         val builder = NotificationCompat.Builder(this, "watcher_channel")
@@ -549,34 +663,32 @@ class ScreenshotWatcherService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
-            .setContentIntent(openPendingIntent)
+            .setContentIntent(contentPendingIntent)
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_POWER)) {
             builder.addAction(0, if (watching) "Pause" else "Start", togglePendingIntent)
         }
-        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)) {
-            if (wmActionMode == "popup") {
-                val popupIntent = Intent(this, QuickWatermarkActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                val popupPendingIntent = PendingIntent.getActivity(
-                    this,
-                    6,
-                    popupIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                builder.addAction(0, "Watermark", popupPendingIntent)
-            } else if (hasAnyWm) {
-                val cycleWmIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
-                    action = ACTION_CYCLE_WATERMARK
-                }
-                val cycleWmPendingIntent = PendingIntent.getService(
-                    this,
-                    4,
-                    cycleWmIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                builder.addAction(0, wmLabel, cycleWmPendingIntent)
+        if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) && hasAnyWm) {
+            val cycleWmIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
+                action = ACTION_CYCLE_WATERMARK
             }
+            val cycleWmPendingIntent = PendingIntent.getService(
+                this,
+                4,
+                cycleWmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, wmLabel, cycleWmPendingIntent)
+        } else if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)) {
+            val popupIntent = Intent(this, QuickWatermarkActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val popupPendingIntent = PendingIntent.getActivity(
+                this,
+                6,
+                popupIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Watermark", popupPendingIntent)
         }
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP)) {
             val tsIntent = Intent(this, ScreenshotWatcherService::class.java).apply {

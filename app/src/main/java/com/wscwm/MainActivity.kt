@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScreenshotCropperScreen(
     requestedSection: String? = null,
@@ -235,8 +235,9 @@ fun ScreenshotCropperScreen(
     var savedWmMargin by remember { mutableStateOf(prefs.readWatermarkMargin()) }
     var wmMarginInput by remember { mutableStateOf(savedWmMargin.toString()) }
     var playDingOnCopy by remember { mutableStateOf(prefs.getBoolean("play_ding_on_copy", true)) }
+    var notifTapAction by remember { mutableStateOf(prefs.readNotifTapAction()) }
     var notifActions by remember { mutableStateOf(prefs.readNotifActions()) }
-    var notifWmActionMode by remember { mutableStateOf(prefs.readNotifWmActionMode()) }
+    var qsTileAdded by remember { mutableStateOf(prefs.getBoolean("qs_tile_added", false)) }
     var hasPermissions by remember { mutableStateOf(checkPermissions(context)) }
     val activityLifecycle = (context as? ComponentActivity)?.lifecycle
     DisposableEffect(activityLifecycle) {
@@ -271,11 +272,14 @@ fun ScreenshotCropperScreen(
                     }
                     savedAddTimestamp = nextTs
                 }
+                "notif_tap_action" -> {
+                    notifTapAction = prefs.readNotifTapAction()
+                }
                 "notif_actions" -> {
                     notifActions = prefs.readNotifActions()
                 }
-                "notif_wm_action_mode" -> {
-                    notifWmActionMode = prefs.readNotifWmActionMode()
+                "qs_tile_added" -> {
+                    qsTileAdded = prefs.getBoolean("qs_tile_added", false)
                 }
             }
         }
@@ -1141,12 +1145,12 @@ fun ScreenshotCropperScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
-                val notifHasWm = notifActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)
-                val notifSummary = if (notifHasWm) {
-                    "${notifActions.size} / 3 buttons · ${if (notifWmActionMode == "popup") "Popup" else "Toggle"}"
+                val effectiveNotifActions = if (notifTapAction == "popup") {
+                    notifActions - ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP
                 } else {
-                    "${notifActions.size} / 3 buttons"
+                    notifActions
                 }
+                val notifSummary = "${effectiveNotifActions.size} / 3 buttons · Tap: ${if (notifTapAction == "popup") "Popup" else "App"}"
 
                 Row(
                     modifier = Modifier
@@ -1174,96 +1178,125 @@ fun ScreenshotCropperScreen(
                 }
 
                 AnimatedVisibility(visible = expandNotifControls) {
-                    val atMax = notifActions.size >= ImageProcessor.NOTIF_MAX_ACTIONS
-                    fun toggleNotifAction(key: String, checked: Boolean) {
+                    val atMax = effectiveNotifActions.size >= ImageProcessor.NOTIF_MAX_ACTIONS
+                    fun toggleNotifPill(key: String) {
                         val next = notifActions.toMutableSet()
-                        if (checked) {
-                            if (next.size < ImageProcessor.NOTIF_MAX_ACTIONS) next.add(key)
-                        } else {
+                        val isSelected = next.contains(key)
+                        if (isSelected) {
                             next.remove(key)
+                        } else {
+                            val isSwapWm =
+                                (key == ImageProcessor.NOTIF_ACTION_WATERMARK && next.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)) ||
+                                (key == ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP && next.contains(ImageProcessor.NOTIF_ACTION_WATERMARK))
+                            if (isSwapWm) {
+                                next.remove(ImageProcessor.NOTIF_ACTION_WATERMARK)
+                                next.remove(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+                                next.add(key)
+                            } else {
+                                val activeCount = if (notifTapAction == "popup") {
+                                    (next - ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP).size
+                                } else {
+                                    next.size
+                                }
+                                if (activeCount < ImageProcessor.NOTIF_MAX_ACTIONS) {
+                                    next.add(key)
+                                }
+                            }
                         }
                         notifActions = next
                         prefs.edit().putStringSet("notif_actions", next.toSet()).apply()
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    val wmToggleSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)
+                    val wmPopupSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Choose up to 3 buttons for the notification bar.",
+                                text = "Notification tap",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                text = "${notifActions.size} / 3",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        CircularToggleRow(
-                            title = "Pause / Start",
-                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER),
-                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_POWER) || !atMax,
-                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_POWER, it) }
-                        )
-
-                        CircularToggleRow(
-                            title = "Watermark",
-                            checked = notifHasWm,
-                            enabled = notifHasWm || !atMax,
-                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_WATERMARK, it) }
-                        )
-
-                        AnimatedVisibility(visible = notifHasWm) {
-                            Column(
-                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Watermark button behavior",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OrientationChip(
+                                    label = "Open app",
+                                    selected = notifTapAction == "app",
+                                    onClick = {
+                                        notifTapAction = "app"
+                                        prefs.edit().putString("notif_tap_action", "app").apply()
+                                    }
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OrientationChip(
-                                        label = "Toggle",
-                                        selected = notifWmActionMode == "cycle",
-                                        onClick = {
-                                            notifWmActionMode = "cycle"
-                                            prefs.edit().putString("notif_wm_action_mode", "cycle").apply()
-                                        }
-                                    )
-                                    OrientationChip(
-                                        label = "Popup",
-                                        selected = notifWmActionMode == "popup",
-                                        onClick = {
-                                            notifWmActionMode = "popup"
-                                            prefs.edit().putString("notif_wm_action_mode", "popup").apply()
-                                        }
-                                    )
-                                }
+                                OrientationChip(
+                                    label = "Open popup",
+                                    selected = notifTapAction == "popup",
+                                    onClick = {
+                                        notifTapAction = "popup"
+                                        prefs.edit().putString("notif_tap_action", "popup").apply()
+                                    }
+                                )
                             }
                         }
 
-                        CircularToggleRow(
-                            title = "Timestamp",
-                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP),
-                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP) || !atMax,
-                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_TIMESTAMP, it) }
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Notification buttons",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${effectiveNotifActions.size} / 3",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
 
-                        CircularToggleRow(
-                            title = "Exit",
-                            checked = notifActions.contains(ImageProcessor.NOTIF_ACTION_EXIT),
-                            enabled = notifActions.contains(ImageProcessor.NOTIF_ACTION_EXIT) || !atMax,
-                            onCheckedChange = { toggleNotifAction(ImageProcessor.NOTIF_ACTION_EXIT, it) }
-                        )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val powerSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_POWER)
+                                OrientationChip(
+                                    label = "Pause / Start",
+                                    selected = powerSelected,
+                                    enabled = powerSelected || !atMax,
+                                    onClick = { toggleNotifPill(ImageProcessor.NOTIF_ACTION_POWER) }
+                                )
+                                OrientationChip(
+                                    label = "WM Toggle",
+                                    selected = wmToggleSelected,
+                                    enabled = wmToggleSelected || wmPopupSelected || !atMax,
+                                    onClick = { toggleNotifPill(ImageProcessor.NOTIF_ACTION_WATERMARK) }
+                                )
+                                if (notifTapAction == "app") {
+                                    OrientationChip(
+                                        label = "WM Popup",
+                                        selected = wmPopupSelected,
+                                        enabled = wmPopupSelected || wmToggleSelected || !atMax,
+                                        onClick = { toggleNotifPill(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP) }
+                                    )
+                                }
+                                val tsSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_TIMESTAMP)
+                                OrientationChip(
+                                    label = "Timestamp",
+                                    selected = tsSelected,
+                                    enabled = tsSelected || !atMax,
+                                    onClick = { toggleNotifPill(ImageProcessor.NOTIF_ACTION_TIMESTAMP) }
+                                )
+                                val exitSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_EXIT)
+                                OrientationChip(
+                                    label = "Exit",
+                                    selected = exitSelected,
+                                    enabled = exitSelected || !atMax,
+                                    onClick = { toggleNotifPill(ImageProcessor.NOTIF_ACTION_EXIT) }
+                                )
+                            }
+                        }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
 
@@ -1278,8 +1311,16 @@ fun ScreenshotCropperScreen(
                                         ContextCompat.getMainExecutor(context)
                                     ) { result ->
                                         val msg = when (result) {
-                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Quick Settings tile added"
-                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Quick Settings tile is already added"
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> {
+                                                prefs.edit().putBoolean("qs_tile_added", true).apply()
+                                                qsTileAdded = true
+                                                "Quick Settings tile added"
+                                            }
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
+                                                prefs.edit().putBoolean("qs_tile_added", true).apply()
+                                                qsTileAdded = true
+                                                "Quick Settings tile is already added"
+                                            }
                                             else -> null
                                         }
                                         if (msg != null) {
@@ -1289,7 +1330,9 @@ fun ScreenshotCropperScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Add Quick Settings Tile")
+                                Text(
+                                    if (qsTileAdded) "Quick Settings Tile Added" else "Add Quick Settings Tile"
+                                )
                             }
                         } else {
                             Text(
@@ -1763,23 +1806,31 @@ private fun NumberTextField(
 private fun OrientationChip(
     label: String,
     selected: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val colors = FilterChipDefaults.filterChipColors(
         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
         labelColor = MaterialTheme.colorScheme.onSurface,
         selectedContainerColor = AppGreen.copy(alpha = 0.72f),
-        selectedLabelColor = Color.White
+        selectedLabelColor = Color.White,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        disabledLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     )
     FilterChip(
         selected = selected,
+        enabled = enabled,
         onClick = onClick,
         label = { Text(label) },
         shape = RoundedCornerShape(14.dp),
         colors = colors,
         border = BorderStroke(
             1.2.dp,
-            if (selected) Color(0xFF64C78F).copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+            when {
+                !enabled -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                selected -> Color(0xFF64C78F).copy(alpha = 0.85f)
+                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+            }
         )
     )
 }

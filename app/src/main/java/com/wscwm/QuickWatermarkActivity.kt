@@ -2,18 +2,21 @@ package com.wscwm
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -31,9 +34,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -44,6 +49,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,15 +59,42 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.io.File
 import java.util.function.Consumer
+import kotlin.math.max
 import kotlin.math.roundToInt
+
+private fun loadWatermarkThumbnail(file: File, maxPx: Int): ImageBitmap? {
+    if (!file.exists()) return null
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val maxDim = max(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        while (maxDim / (sample * 2) >= maxPx) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    }
+}
 
 class QuickWatermarkActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,20 +143,24 @@ class QuickWatermarkActivity : ComponentActivity() {
                 if (darkTheme) darkColorScheme() else lightColorScheme()
             }
             MaterialTheme(colorScheme = colorScheme) {
-                QuickWatermarkPopup(
-                    blurEnabled = blurEnabled,
-                    onOpenApp = { expandSection ->
-                        val openIntent = Intent(this, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            if (expandSection != null) {
-                                putExtra(MainActivity.EXTRA_EXPAND_SECTION, expandSection)
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface
+                ) {
+                    QuickWatermarkPopup(
+                        blurEnabled = blurEnabled,
+                        onOpenApp = { expandSection ->
+                            val openIntent = Intent(this, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                if (expandSection != null) {
+                                    putExtra(MainActivity.EXTRA_EXPAND_SECTION, expandSection)
+                                }
                             }
-                        }
-                        startActivity(openIntent)
-                        finish()
-                    },
-                    onClose = { finish() }
-                )
+                            startActivity(openIntent)
+                            finish()
+                        },
+                        onClose = { finish() }
+                    )
+                }
             }
         }
     }
@@ -137,8 +174,10 @@ private fun QuickWatermarkPopup(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
-    val hasImage = remember { File(context.filesDir, "watermark.png").exists() }
-    val hasText = remember { prefs.readTextWatermark().hasText }
+    val imagePreview = remember { loadWatermarkThumbnail(File(context.filesDir, "watermark.png"), maxPx = 256) }
+    val textWm = remember { prefs.readTextWatermark() }
+    val hasImage = remember { imagePreview != null }
+    val hasText = remember { textWm.hasText }
 
     var wmMode by remember { mutableStateOf(prefs.readWatermarkMode(hasImageFile = hasImage)) }
     var addTimestamp by remember { mutableStateOf(prefs.getBoolean("add_timestamp", false)) }
@@ -161,7 +200,7 @@ private fun QuickWatermarkPopup(
                 indication = null,
                 onClick = onClose
             )
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 32.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -172,6 +211,7 @@ private fun QuickWatermarkPopup(
             tonalElevation = 6.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 280.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -270,17 +310,133 @@ private fun QuickWatermarkPopup(
                         }
                     }
 
-                    AnimatedVisibility(visible = missingHint != null) {
-                        val target = missingHint ?: ""
-                        Text(
-                            text = "${target} watermark not set — open app to configure",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenApp("watermark") }
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
+                    val previewSlotState = when {
+                        missingHint != null -> "missing_${missingHint!!.lowercase()}"
+                        wmMode == "image" && imagePreview != null -> "image"
+                        wmMode == "text" && hasText -> "text"
+                        else -> "none"
+                    }
+                    val slotShape = RoundedCornerShape(14.dp)
+                    val slotBg = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(slotShape)
+                            .background(slotBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Crossfade(
+                            targetState = previewSlotState,
+                            label = "watermarkPreviewSlot"
+                        ) { state ->
+                            when (state) {
+                                "image" -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { onOpenApp("watermark") }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val bmp = imagePreview
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp,
+                                                contentDescription = "Saved image watermark",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxHeight()
+                                            )
+                                        }
+                                    }
+                                }
+                                "text" -> {
+                                    val colorInt = remember(textWm.colorHex) {
+                                        ImageProcessor.parseTextColorInt(textWm.colorHex)
+                                    }
+                                    val isDarkText = remember(colorInt) {
+                                        ImageProcessor.isDarkColorInt(colorInt)
+                                    }
+                                    val swatchBg = if (isDarkText) {
+                                        Color.White.copy(alpha = 0.88f)
+                                    } else {
+                                        Color(0xFF111827).copy(alpha = 0.72f)
+                                    }
+                                    val previewShadow = if (textWm.shadow) {
+                                        Shadow(
+                                            color = if (isDarkText) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.8f),
+                                            offset = Offset(1f, 1.5f),
+                                            blurRadius = 3f
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { onOpenApp("watermark") }
+                                            .padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(swatchBg)
+                                                .border(
+                                                    width = 0.8.dp,
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                    shape = RoundedCornerShape(10.dp)
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = ImageProcessor.sanitizeWatermarkText(textWm.text).trim(),
+                                                style = TextStyle(
+                                                    color = Color(colorInt).copy(alpha = textWm.opacity.coerceIn(0.35f, 1f)),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    shadow = previewShadow
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                "missing_image", "missing_text" -> {
+                                    val target = if (state == "missing_image") "Image" else "Text"
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { onOpenApp("watermark") }
+                                            .padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${target} not set · Tap to set up",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "No watermark",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -300,7 +456,8 @@ private fun QuickWatermarkPopup(
                     Text(
                         text = "Timestamp",
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Switch(
                         checked = addTimestamp,

@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,8 +72,34 @@ data class TextWatermarkConfig(
 
 data class ProcessOutcome(
     val success: Boolean,
-    val cropBypassed: Boolean = false
+    val cropBypassed: Boolean = false,
+    val outputWidth: Int = 0,
+    val outputHeight: Int = 0,
+    val outputSize: Long = 0L
 )
+
+private class CountingOutputStream(private val target: OutputStream) : OutputStream() {
+    var bytesWritten: Long = 0L
+        private set
+
+    override fun write(b: Int) {
+        target.write(b)
+        bytesWritten++
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        target.write(b, off, len)
+        bytesWritten += len
+    }
+
+    override fun flush() {
+        target.flush()
+    }
+
+    override fun close() {
+        target.close()
+    }
+}
 
 fun SharedPreferences.readTrim(prefix: String): TrimInsets = TrimInsets(
     top = getInt("${prefix}_trim_top", 0).coerceAtLeast(0),
@@ -132,25 +159,47 @@ fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
         .apply()
 }
 
+fun SharedPreferences.readNotifTapAction(): String =
+    if (getString("notif_tap_action", "app") == "popup") "popup" else "app"
+
 fun SharedPreferences.readNotifActions(): Set<String> {
     if (!contains("notif_actions")) {
         return ImageProcessor.DEFAULT_NOTIF_ACTIONS.toSet()
     }
-    val raw = getStringSet("notif_actions", emptySet()) ?: emptySet()
-    return ImageProcessor.ALL_NOTIF_ACTIONS
-        .filter { raw.contains(it) }
-        .take(ImageProcessor.NOTIF_MAX_ACTIONS)
-        .toSet()
+    val raw = getStringSet("notif_actions", emptySet())?.toMutableSet() ?: mutableSetOf()
+    if (
+        raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) &&
+        !raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP) &&
+        getString("notif_wm_action_mode", null) == "popup"
+    ) {
+        raw.remove(ImageProcessor.NOTIF_ACTION_WATERMARK)
+        raw.add(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+    }
+    val filtered = ImageProcessor.ALL_NOTIF_ACTIONS.filter { raw.contains(it) }.toMutableList()
+    if (
+        filtered.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) &&
+        filtered.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+    ) {
+        filtered.remove(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+    }
+    return filtered.take(ImageProcessor.NOTIF_MAX_ACTIONS).toSet()
 }
 
-fun SharedPreferences.readNotifWmActionMode(): String =
-    if (getString("notif_wm_action_mode", "cycle") == "popup") "popup" else "cycle"
+fun SharedPreferences.readEffectiveNotifActions(): Set<String> {
+    val saved = readNotifActions()
+    return if (readNotifTapAction() == "popup") {
+        saved - ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP
+    } else {
+        saved
+    }
+}
 
 object ImageProcessor {
 
     const val TEXT_WATERMARK_MAX_LENGTH = 12
     const val NOTIF_ACTION_POWER = "power"
     const val NOTIF_ACTION_WATERMARK = "watermark"
+    const val NOTIF_ACTION_WATERMARK_POPUP = "watermark_popup"
     const val NOTIF_ACTION_TIMESTAMP = "timestamp"
     const val NOTIF_ACTION_EXIT = "exit"
     const val NOTIF_MAX_ACTIONS = 3
@@ -164,6 +213,7 @@ object ImageProcessor {
     val ALL_NOTIF_ACTIONS = listOf(
         NOTIF_ACTION_POWER,
         NOTIF_ACTION_WATERMARK,
+        NOTIF_ACTION_WATERMARK_POPUP,
         NOTIF_ACTION_TIMESTAMP,
         NOTIF_ACTION_EXIT
     )
@@ -267,7 +317,7 @@ object ImageProcessor {
         }
     }
 
-    private fun isDarkColorInt(colorInt: Int): Boolean {
+    fun isDarkColorInt(colorInt: Int): Boolean {
         val lum = (
             0.299f * android.graphics.Color.red(colorInt) +
             0.587f * android.graphics.Color.green(colorInt) +
@@ -721,11 +771,21 @@ object ImageProcessor {
                 )
             }
 
+            var bytesWritten = 0L
             context.contentResolver.openOutputStream(targetFileUri, "wt")?.use { output ->
-                outputBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, output)
+                val counting = CountingOutputStream(output)
+                outputBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, counting)
+                counting.flush()
+                bytesWritten = counting.bytesWritten
             } ?: return@withContext ProcessOutcome(false)
 
-            ProcessOutcome(success = true, cropBypassed = plan.bypassCrop)
+            ProcessOutcome(
+                success = true,
+                cropBypassed = plan.bypassCrop,
+                outputWidth = plan.width,
+                outputHeight = plan.height,
+                outputSize = bytesWritten
+            )
         } catch (e: Exception) {
             e.printStackTrace()
             ProcessOutcome(false)

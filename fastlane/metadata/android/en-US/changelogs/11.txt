@@ -2,6 +2,9 @@
 
 Improved
 - Faster processing in large folders by looking up screenshots directly and ignoring other folders.
-- Refreshed Quick Settings popup with background blur, sliding watermark selector, and Timestamp switch.
+- Refreshed Quick Settings popup with blur, sliding selector, Timestamp switch, and a fixed-size watermark preview.
 - Simplified tile titles to Paused or active state (Crop only, Image, Text, Timestamp).
-- Switched Stop to Pause wording and added a one-tap Add Quick Settings Tile button.
+- Notification & Quick Tile now uses pill selectors, adds an Open app / Open popup tap option, and tracks when the tile is added.
+
+Fixed
+- Scrolling screenshots stay edited.
