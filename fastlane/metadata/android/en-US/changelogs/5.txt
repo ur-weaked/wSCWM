@@ -1,8 +1,8 @@
-4.0.1 (work in progress)
-
-Changed
-- Styled the Watermark Position dropdown menu with translucent glass, rounded corners, an emerald border, and a highlighted active selection.
+4.0.1
 
 Added
-- Added a "Clear Watermark?" confirmation dialog before deleting your saved watermark PNG.
-- Tap the Live Preview image to view an expanded preview pop-up.
+- Added a confirmation prompt before clearing a saved watermark.
+- Tap the live preview to open an enlarged view.
+
+Improved
+- Refreshed the watermark position dropdown so the active option is easier to spot.

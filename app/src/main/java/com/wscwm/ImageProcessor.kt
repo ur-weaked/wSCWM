@@ -1,6 +1,7 @@
 package com.wscwm
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -12,6 +13,7 @@ import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
+import android.service.quicksettings.TileService
 import android.util.DisplayMetrics
 import android.view.Display
 import kotlinx.coroutines.Dispatchers
@@ -130,9 +132,41 @@ fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
         .apply()
 }
 
+fun SharedPreferences.readNotifActions(): Set<String> {
+    if (!contains("notif_actions")) {
+        return ImageProcessor.DEFAULT_NOTIF_ACTIONS.toSet()
+    }
+    val raw = getStringSet("notif_actions", emptySet()) ?: emptySet()
+    return ImageProcessor.ALL_NOTIF_ACTIONS
+        .filter { raw.contains(it) }
+        .take(ImageProcessor.NOTIF_MAX_ACTIONS)
+        .toSet()
+}
+
+fun SharedPreferences.readNotifWmActionMode(): String =
+    if (getString("notif_wm_action_mode", "cycle") == "popup") "popup" else "cycle"
+
 object ImageProcessor {
 
     const val TEXT_WATERMARK_MAX_LENGTH = 12
+    const val NOTIF_ACTION_POWER = "power"
+    const val NOTIF_ACTION_WATERMARK = "watermark"
+    const val NOTIF_ACTION_TIMESTAMP = "timestamp"
+    const val NOTIF_ACTION_EXIT = "exit"
+    const val NOTIF_MAX_ACTIONS = 3
+
+    val DEFAULT_NOTIF_ACTIONS = listOf(
+        NOTIF_ACTION_POWER,
+        NOTIF_ACTION_WATERMARK,
+        NOTIF_ACTION_EXIT
+    )
+
+    val ALL_NOTIF_ACTIONS = listOf(
+        NOTIF_ACTION_POWER,
+        NOTIF_ACTION_WATERMARK,
+        NOTIF_ACTION_TIMESTAMP,
+        NOTIF_ACTION_EXIT
+    )
 
     val TEXT_WATERMARK_COLORS = listOf(
         "White" to "#FFFFFF",
@@ -159,6 +193,42 @@ object ImageProcessor {
         if (modes.size <= 1) return "none"
         val idx = modes.indexOf(currentMode)
         return modes[(idx + 1) % modes.size]
+    }
+
+    fun resolveActiveWatermarkLabel(activeMode: String, hasImage: Boolean, hasText: Boolean): String =
+        when (activeMode) {
+            "image" -> if (hasImage) "Image" else "None"
+            "text" -> if (hasText) "Text" else "None"
+            else -> "None"
+        }
+
+    fun formatWatermarkStateLabel(
+        activeMode: String,
+        hasImage: Boolean,
+        hasText: Boolean,
+        addTimestamp: Boolean,
+        hasAnyTrim: Boolean
+    ): String {
+        val label = resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
+        return when {
+            label == "Image" && addTimestamp -> "Image + Timestamp"
+            label == "Image" -> "Image"
+            label == "Text" && addTimestamp -> "Text + Timestamp"
+            label == "Text" -> "Text"
+            addTimestamp -> "Timestamp only"
+            hasAnyTrim -> "Crop only"
+            else -> "None"
+        }
+    }
+
+    fun requestQuickTileUpdate(context: Context) {
+        try {
+            TileService.requestListeningState(
+                context.applicationContext,
+                ComponentName(context.applicationContext, ScreenshotTileService::class.java)
+            )
+        } catch (_: Exception) {
+        }
     }
 
     fun buildTextWatermarkLabel(

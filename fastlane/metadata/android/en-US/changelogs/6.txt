@@ -1,6 +1,7 @@
-4.1.0 (work in progress)
+4.1.0
 
 Added & Improved
-- Added Advanced Options with circular checkboxes for Remove Watermark Margin, copy sound (on by default), and expandable Set Custom Screen Size.
-- Renamed Start Background Monitor to Start Auto-Edit and added tap-to-open + Stop action to the ongoing notification.
-- Unified section Save buttons (including Watermark), allowed picking screenshots & watermarks via Gallery apps, and simplified instructions.
+- Added Advanced Options with watermark margin, copy sound, and custom screen size settings.
+- Added tap-to-open and Stop controls to the Auto-Edit notification.
+- Added Gallery picker support for preview screenshots and watermarks.
+- Simplified instructions and Save buttons across the app.

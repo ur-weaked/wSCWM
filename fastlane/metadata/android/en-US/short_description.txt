@@ -1,1 +1,1 @@
-Auto-trim screenshots, add optional PNG watermarks, and copy to clipboard
+Auto-trim screenshots, add image/text watermarks or timestamps, copy offline

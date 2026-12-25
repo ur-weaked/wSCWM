@@ -1,0 +1,7 @@
+4.2.8
+
+Added & Improved
+- Added a Quick Settings tile to start or pause Auto-Edit with icons matching your active watermark and Timestamp.
+- Long-press the tile to open a compact system-themed popup for quick watermark and Timestamp changes.
+- Added Notification Controls in Advanced Options (pick up to 3 buttons, and choose Toggle or Popup for Watermark).
+- Added monochrome themed launcher icon support.
