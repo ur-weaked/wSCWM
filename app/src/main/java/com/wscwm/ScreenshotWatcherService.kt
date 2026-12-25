@@ -72,7 +72,6 @@ class ScreenshotWatcherService : Service() {
                 key == "add_timestamp" ||
                 key == "notif_actions" ||
                 key == "notif_tap_action" ||
-                key == "notif_wm_action_mode" ||
                 key.startsWith("p_trim_") ||
                 key.startsWith("l_trim_")
             )
