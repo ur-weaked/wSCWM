@@ -167,13 +167,20 @@ fun SharedPreferences.readNotifActions(): Set<String> {
         return ImageProcessor.DEFAULT_NOTIF_ACTIONS.toSet()
     }
     val raw = getStringSet("notif_actions", emptySet())?.toMutableSet() ?: mutableSetOf()
-    if (
-        raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) &&
-        !raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP) &&
-        getString("notif_wm_action_mode", null) == "popup"
-    ) {
-        raw.remove(ImageProcessor.NOTIF_ACTION_WATERMARK)
-        raw.add(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+    val hasLegacyMode = contains("notif_wm_action_mode")
+    if (hasLegacyMode) {
+        if (
+            raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) &&
+            !raw.contains(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP) &&
+            getString("notif_wm_action_mode", null) == "popup"
+        ) {
+            raw.remove(ImageProcessor.NOTIF_ACTION_WATERMARK)
+            raw.add(ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP)
+        }
+        edit()
+            .putStringSet("notif_actions", raw.toSet())
+            .remove("notif_wm_action_mode")
+            .apply()
     }
     val filtered = ImageProcessor.ALL_NOTIF_ACTIONS.filter { raw.contains(it) }.toMutableList()
     if (

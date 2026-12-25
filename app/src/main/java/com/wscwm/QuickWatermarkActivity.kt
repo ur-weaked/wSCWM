@@ -210,8 +210,8 @@ private fun QuickWatermarkPopup(
             ),
             tonalElevation = 6.dp,
             modifier = Modifier
+                .widthIn(max = 260.dp)
                 .fillMaxWidth()
-                .widthIn(max = 280.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

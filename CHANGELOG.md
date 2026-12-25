@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.3.1
+**Fixed**
+- **Notification Watermark Toggle:** Fixed **WM Toggle** not appearing when selected alone or getting stuck on **WM Popup** when upgrading from an earlier build.
+- **Compact Popup Width:** Tightened the Quick Settings and notification popup so it stays compact instead of stretching across the screen.
+
 ## 4.3.0
 **Improved**
 - **Much Faster Large-Folder Processing:** New screenshots are now looked up directly instead of scanning your entire Screenshots folder, and images saved in other folders are ignored right away—eliminating long waits on phones with hundreds or thousands of screenshots.

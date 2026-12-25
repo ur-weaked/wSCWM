@@ -1204,7 +1204,10 @@ fun ScreenshotCropperScreen(
                             }
                         }
                         notifActions = next
-                        prefs.edit().putStringSet("notif_actions", next.toSet()).apply()
+                        prefs.edit()
+                            .putStringSet("notif_actions", next.toSet())
+                            .remove("notif_wm_action_mode")
+                            .apply()
                     }
 
                     val wmToggleSelected = effectiveNotifActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK)
@@ -1231,7 +1234,13 @@ fun ScreenshotCropperScreen(
                                     selected = notifTapAction == "popup",
                                     onClick = {
                                         notifTapAction = "popup"
-                                        prefs.edit().putString("notif_tap_action", "popup").apply()
+                                        val cleaned = notifActions - ImageProcessor.NOTIF_ACTION_WATERMARK_POPUP
+                                        notifActions = cleaned
+                                        prefs.edit()
+                                            .putString("notif_tap_action", "popup")
+                                            .putStringSet("notif_actions", cleaned)
+                                            .remove("notif_wm_action_mode")
+                                            .apply()
                                     }
                                 )
                             }
