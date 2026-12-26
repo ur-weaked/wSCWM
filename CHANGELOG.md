@@ -3,7 +3,8 @@
 ## 4.3.2
 **Improved**
 - **Cleaner Quick Watermark Popup:** Balanced the **Timestamp** label and switch size, removed the background pill behind **Close**, and updated the **Text** watermark preview to a larger size over a split light/dark background.
-- **Side-by-Side Watermark Preview:** Placed **Change PNG / Edit Text** and **Clear** actions flush right beside a fixed preview slot, showing only the image filename wrapped cleanly or a split light/dark preview for **Text** watermarks with details below.
+- **Side-by-Side Watermark Preview:** Matched the fixed preview slot width to the **None / Image / Text** selector row, aligned **Change PNG / Edit Text** and **Clear** flush left right beside it, and showed wrapped image filenames or a split light/dark preview for **Text** watermarks with details below.
+- **Independent Image & Text Positions:** **Image** and **Text** watermarks now keep their own saved position and **Custom X/Y** coordinates so switching between them preserves each placement.
 - **Clearer Selection Chips & Notification:** Added checkmarks to active selection chips (while keeping **Portrait / Landscape** clean as tabs), and hid the redundant watermark status line in the notification when **WM Toggle** is already shown.
 
 ## 4.3.1
