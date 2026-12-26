@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.5
+**Improved**
+- **Easier-to-Read Text:** Increased main screen card summaries, row subtitles, filenames, helper notes, and row labels while keeping section headers balanced beneath the top bar.
+- **Smarter Landscape Crop Trim:** Automatically swaps **Left** and **Right** trim values based on landscape rotation, with a clear **Left = camera side** note on the **Landscape** tab.
+- **Better Editing & Undo:** Shows an italic **Saved:** reference line above the trim inputs when changes are unsaved, adds **Discard** beside **Save** across settings cards, and keeps **0** visible when typed in trim fields.
+- **Cleaner Watermark Previews:** Removed redundant buttons from **None** and wrapped its fuller note to match **Image** and **Text** width; centered **Image** previews on a snug, subtle checkerboard with the filename flush-left below.
+- **Inline Text Timestamp in Edit Text:** Moved **Append timestamp** directly into the **Edit Text** popup while keeping the notification and quick popup **Timestamp** toggle context-aware for whichever watermark mode is active.
+- **Cleaner No-Edit Captures:** Skips overwriting screenshots when no crop, watermark, or Timestamp is active (copying the original directly) and updates the Quick Settings tile label to **Copy only**.
+
 ## 4.3.2
 **Improved**
 - **Cleaner Quick Watermark Popup:** Balanced the **Timestamp** label and switch size, removed the background pill behind **Close**, and updated the **Text** watermark preview to a larger size over a split light/dark background.

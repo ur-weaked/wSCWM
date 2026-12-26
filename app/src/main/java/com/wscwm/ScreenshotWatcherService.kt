@@ -70,6 +70,7 @@ class ScreenshotWatcherService : Service() {
                 key == "text_wm_text" ||
                 key == "watermark_name" ||
                 key == "add_timestamp" ||
+                key == "text_wm_append_timestamp" ||
                 key == "notif_actions" ||
                 key == "notif_tap_action" ||
                 key.startsWith("p_trim_") ||
@@ -147,8 +148,15 @@ class ScreenshotWatcherService : Service() {
             return START_STICKY
         }
         if (intent?.action == ACTION_TOGGLE_TIMESTAMP) {
-            val nextTimestamp = !prefs.getBoolean("add_timestamp", false)
-            prefs.edit().putBoolean("add_timestamp", nextTimestamp).apply()
+            val hasImage = File(filesDir, "watermark.png").exists()
+            val textWm = prefs.readTextWatermark()
+            val activeWmMode = prefs.readWatermarkMode(hasImageFile = hasImage)
+            if (activeWmMode == "text" && textWm.hasText) {
+                prefs.writeTextWatermark(textWm.copy(appendTimestamp = !textWm.appendTimestamp))
+            } else {
+                val nextTimestamp = !prefs.getBoolean("add_timestamp", false)
+                prefs.edit().putBoolean("add_timestamp", nextTimestamp).apply()
+            }
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = _isRunning.value))
             ImageProcessor.requestQuickTileUpdate(this)
@@ -391,7 +399,7 @@ class ScreenshotWatcherService : Service() {
                     sourceSize = chosen.size,
                     outputWidth = outcome.outputWidth,
                     outputHeight = outcome.outputHeight,
-                    outputSize = outcome.outputSize,
+                    outputSize = if (outcome.skippedWrite) chosen.size else outcome.outputSize,
                     editCount = nextCount,
                     legacy = false
                 )
@@ -627,17 +635,22 @@ class ScreenshotWatcherService : Service() {
         )
 
         val hasImage = File(filesDir, "watermark.png").exists()
-        val hasText = prefs.readTextWatermark().hasText
+        val textWm = prefs.readTextWatermark()
+        val hasText = textWm.hasText
         val hasAnyWm = hasImage || hasText
-        val addTimestamp = prefs.getBoolean("add_timestamp", false)
         val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
         val activeWmMode = prefs.readWatermarkMode(hasImageFile = hasImage)
+        val effectiveTimestamp = if (activeWmMode == "text" && hasText) {
+            textWm.appendTimestamp
+        } else {
+            prefs.getBoolean("add_timestamp", false)
+        }
         val wmLabel = ImageProcessor.resolveActiveWatermarkLabel(activeWmMode, hasImage, hasText)
         val wmDetailLabel = ImageProcessor.formatWatermarkStateLabel(
             activeMode = activeWmMode,
             hasImage = hasImage,
             hasText = hasText,
-            addTimestamp = addTimestamp,
+            addTimestamp = effectiveTimestamp,
             hasAnyTrim = hasAnyTrim
         )
         val tapAction = prefs.readNotifTapAction()
@@ -705,7 +718,7 @@ class ScreenshotWatcherService : Service() {
                 tsIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(0, if (addTimestamp) "TS: On" else "TS: Off", tsPendingIntent)
+            builder.addAction(0, if (effectiveTimestamp) "TS: On" else "TS: Off", tsPendingIntent)
         }
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_EXIT)) {
             builder.addAction(0, "Exit", exitPendingIntent)

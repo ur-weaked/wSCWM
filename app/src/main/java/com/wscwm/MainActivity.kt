@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -62,6 +63,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,8 +77,11 @@ import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.min
 
-private fun sanitizeTrimInput(raw: String): String =
-    raw.filter { it.isDigit() }.trimStart('0')
+private fun sanitizeTrimInput(raw: String): String {
+    val digits = raw.filter { it.isDigit() }
+    if (digits.isEmpty()) return ""
+    return digits.trimStart('0').ifEmpty { "0" }
+}
 
 private data class TrimFieldInputs(
     val top: String,
@@ -283,6 +288,9 @@ fun ScreenshotCropperScreen(
                         addTimestamp = nextTs
                     }
                     savedAddTimestamp = nextTs
+                }
+                "text_wm_append_timestamp" -> {
+                    savedTextWm = prefs.readTextWatermark()
                 }
                 "notif_tap_action" -> {
                     notifTapAction = prefs.readNotifTapAction()
@@ -525,7 +533,7 @@ fun ScreenshotCropperScreen(
                     ) {
                         Text(
                             text = "Storage & Notification permissions required.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Button(onClick = {
@@ -565,7 +573,7 @@ fun ScreenshotCropperScreen(
                             } else {
                                 "Output ${previewCropPlan.width}×${previewCropPlan.height} px"
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -615,7 +623,7 @@ fun ScreenshotCropperScreen(
                 Text(
                     text = folderUriStr?.let { "Folder: ${formatFolderLabel(it)}" }
                         ?: "Select a fullscreen screenshot to preview & connect your folder.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -637,7 +645,7 @@ fun ScreenshotCropperScreen(
             ) {
                 Text(
                     text = "Pixels to crop from each side of fullscreen and long screenshots.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -652,6 +660,24 @@ fun ScreenshotCropperScreen(
                         selected = isEditingLandscape,
                         showCheckmark = false,
                         onClick = { editingOrientation = "landscape" }
+                    )
+                }
+
+                if (activeUnsavedTrim) {
+                    val activeSavedTrim = if (isEditingLandscape) savedLandscape else savedPortrait
+                    Text(
+                        text = "Saved: ${activeSavedTrim.top} / ${activeSavedTrim.left} / ${activeSavedTrim.right} / ${activeSavedTrim.bottom}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (isEditingLandscape) {
+                    Text(
+                        text = "Left = camera side. Left and Right swap automatically based on landscape orientation.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -700,28 +726,44 @@ fun ScreenshotCropperScreen(
                         ) {
                             Text(
                                 text = trimStatusText,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = unsavedNoteColor,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp)
                             )
-                            Button(
-                                colors = saveButtonColors(hasUnsavedTrim),
-                                onClick = {
-                                    val nextPortrait = portraitInputs.toTrimInsets()
-                                    val nextLandscape = landscapeInputs.toTrimInsets()
-                                    if (nextPortrait == null || nextLandscape == null) {
-                                        Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        savedPortrait = nextPortrait
-                                        savedLandscape = nextLandscape
-                                        prefs.writeTrim("p", nextPortrait)
-                                        prefs.writeTrim("l", nextLandscape)
-                                        Toast.makeText(context, "Trim settings saved", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("Save")
+                                TextButton(
+                                    onClick = {
+                                        portraitInputs = TrimFieldInputs.from(savedPortrait)
+                                        landscapeInputs = TrimFieldInputs.from(savedLandscape)
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Discard",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    colors = saveButtonColors(hasUnsavedTrim),
+                                    onClick = {
+                                        val nextPortrait = portraitInputs.toTrimInsets()
+                                        val nextLandscape = landscapeInputs.toTrimInsets()
+                                        if (nextPortrait == null || nextLandscape == null) {
+                                            Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            savedPortrait = nextPortrait
+                                            savedLandscape = nextLandscape
+                                            prefs.writeTrim("p", nextPortrait)
+                                            prefs.writeTrim("l", nextLandscape)
+                                            Toast.makeText(context, "Trim settings saved", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                ) {
+                                    Text("Save")
+                                }
                             }
                         }
                     }
@@ -732,12 +774,13 @@ fun ScreenshotCropperScreen(
             val watermarkSummary = buildList {
                 if (savedWmMode == "image" && hasImageWatermark) {
                     add("Image · ${watermarkName ?: "watermark.png"} · ${savedImagePositionLabel}")
+                    if (savedAddTimestamp) add("Timestamp · ${savedTsLabel}")
                 } else if (savedWmMode == "text" && savedTextWm.hasText) {
                     val layoutSuffix = if (savedTextWm.layout == "repeating") "Repeating" else savedTextPositionLabel
                     add("Text · \"${savedTextWm.text.trim()}\" · ${layoutSuffix}")
-                }
-                if (savedAddTimestamp) {
-                    add(if (savedWmMode == "text") "Timestamp" else "Timestamp · ${savedTsLabel}")
+                    if (savedTextWm.appendTimestamp) add("Timestamp")
+                } else if (savedAddTimestamp) {
+                    add("Timestamp · ${savedTsLabel}")
                 }
             }.joinToString(" + ").ifEmpty { "None (crops only)" }
             Box(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(watermarkBringIntoView)) {
@@ -750,7 +793,7 @@ fun ScreenshotCropperScreen(
             ) {
                 Text(
                     text = "Watermark Type",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -784,18 +827,19 @@ fun ScreenshotCropperScreen(
                 val wmTypeRowWidthDp = with(LocalDensity.current) { wmTypeRowWidthPx.toDp() }
                 when (wmMode) {
                     "none" -> {
-                        Text(
-                            text = "Choose an Image (.PNG) or Text watermark, or keep None to crop only.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) }) {
-                                Text(if (hasImageWatermark) "Pick New PNG" else "Select PNG Image")
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
+                            val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
+                                wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
+                            } else {
+                                maxPreviewWidth
                             }
-                            OutlinedButton(onClick = { showTextWatermarkDialog = true }) {
-                                Text(if (savedTextWm.hasText) "Edit \"${savedTextWm.text.trim()}\"" else "Create Text")
-                            }
+                            Text(
+                                text = "Choose an Image (.PNG) or Text watermark, add a Timestamp below, or keep None to crop only.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(previewWidth)
+                            )
                         }
                     }
                     "image" -> {
@@ -816,41 +860,70 @@ fun ScreenshotCropperScreen(
                                 Box(
                                     modifier = Modifier
                                         .width(previewWidth)
-                                        .heightIn(min = 48.dp),
-                                    contentAlignment = Alignment.CenterStart
+                                        .height(44.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    if (hasImageWatermark) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    if (hasImageWatermark && watermarkPreview != null) {
+                                        val bmp = watermarkPreview!!
+                                        val slotHeight = 44.dp
+                                        val padH = 6.dp
+                                        val padV = 4.dp
+                                        val innerHeight = slotHeight - padV * 2
+                                        val ratio = if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else 1f
+                                        val bgWidth = (innerHeight * ratio + padH * 2).coerceIn(slotHeight, previewWidth)
+                                        val checkerLight = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                                        val checkerDark = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                        Box(
+                                            modifier = Modifier
+                                                .width(bgWidth)
+                                                .height(slotHeight)
+                                                .clip(RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            if (watermarkPreview != null) {
-                                                Image(
-                                                    bitmap = watermarkPreview!!,
-                                                    contentDescription = "Saved watermark preview",
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                        .padding(4.dp)
-                                                )
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                drawRect(color = checkerLight)
+                                                val cell = 6.dp.toPx()
+                                                var y = 0f
+                                                var row = 0
+                                                while (y < size.height) {
+                                                    var x = if (row % 2 == 0) 0f else cell
+                                                    while (x < size.width) {
+                                                        drawRect(
+                                                            color = checkerDark,
+                                                            topLeft = Offset(x, y),
+                                                            size = Size(cell, cell)
+                                                        )
+                                                        x += cell * 2f
+                                                    }
+                                                    y += cell
+                                                    row += 1
+                                                }
                                             }
-                                            Text(
-                                                text = extractBaseFileName(watermarkName),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
+                                            Image(
+                                                bitmap = bmp,
+                                                contentDescription = "Saved watermark preview",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(horizontal = padH, vertical = padV)
                                             )
                                         }
                                     } else {
-                                        Text(
-                                            text = "No PNG selected yet.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (hasImageWatermark) "Image saved." else "No PNG selected yet.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                                 Column(
@@ -893,6 +966,15 @@ fun ScreenshotCropperScreen(
                                     }
                                 }
                             }
+                        }
+                        if (hasImageWatermark) {
+                            Text(
+                                text = extractBaseFileName(watermarkName),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     else -> {
@@ -968,7 +1050,7 @@ fun ScreenshotCropperScreen(
                                         ) {
                                             Text(
                                                 text = "No text watermark set yet.",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1019,8 +1101,8 @@ fun ScreenshotCropperScreen(
                         }
                         if (savedTextWm.hasText) {
                             Text(
-                                text = "${if (savedTextWm.layout == "repeating") "Repeating (${savedTextWm.rotationDeg}°)" else "Single (${savedTextWm.sizeDp} dp)"} · ${(savedTextWm.opacity * 100f).toInt()}%",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "${if (savedTextWm.layout == "repeating") "Repeating (${savedTextWm.rotationDeg}°)" else "Single (${savedTextWm.sizeDp} dp)"} · ${(savedTextWm.opacity * 100f).toInt()}%${if (savedTextWm.appendTimestamp) " · TS" else ""}",
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1120,31 +1202,29 @@ fun ScreenshotCropperScreen(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                if (wmMode != "text") {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
-                CircularToggleRow(
-                    title = "Add Timestamp",
-                    subtitle = if (wmMode == "text") {
-                        "Appends • ddMMMyy HH:mm onto watermark text"
-                    } else {
-                        "Monospace date & time (e.g. 11Dec26 09:26)"
-                    },
-                    checked = addTimestamp,
-                    onCheckedChange = { addTimestamp = it }
-                )
+                    CircularToggleRow(
+                        title = "Add Timestamp",
+                        subtitle = "Monospace date & time (e.g. 11Dec26 09:26)",
+                        checked = addTimestamp,
+                        onCheckedChange = { addTimestamp = it }
+                    )
 
-                if (addTimestamp && wmMode != "text") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OrientationChip(
-                            label = "Top Center",
-                            selected = timestampPosition == "top-center",
-                            onClick = { timestampPosition = "top-center" }
-                        )
-                        OrientationChip(
-                            label = "Bottom Center",
-                            selected = timestampPosition == "bottom-center",
-                            onClick = { timestampPosition = "bottom-center" }
-                        )
+                    if (addTimestamp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OrientationChip(
+                                label = "Top Center",
+                                selected = timestampPosition == "top-center",
+                                onClick = { timestampPosition = "top-center" }
+                            )
+                            OrientationChip(
+                                label = "Bottom Center",
+                                selected = timestampPosition == "bottom-center",
+                                onClick = { timestampPosition = "bottom-center" }
+                            )
+                        }
                     }
                 }
 
@@ -1159,76 +1239,101 @@ fun ScreenshotCropperScreen(
                         ) {
                             Text(
                                 text = watermarkStatusText,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = unsavedNoteColor,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp)
                             )
-                            Button(
-                                enabled = !missingWmAsset,
-                                colors = saveButtonColors(hasUnsavedWatermark && !missingWmAsset),
-                                onClick = {
-                                    if (missingWmAsset) {
-                                        Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
-                                        return@Button
-                                    }
-                                    val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
-                                    val nextImageX = if (needImageCustom) {
-                                        imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                            Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                    } else {
-                                        savedImagePlacement.x
-                                    }
-                                    val nextImageY = if (needImageCustom) {
-                                        imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                            Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                    } else {
-                                        savedImagePlacement.y
-                                    }
-                                    val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
-                                    val nextTextX = if (needTextCustom) {
-                                        textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                            Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                    } else {
-                                        savedTextPlacement.x
-                                    }
-                                    val nextTextY = if (needTextCustom) {
-                                        textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                            Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                    } else {
-                                        savedTextPlacement.y
-                                    }
-                                    val nextImagePlacement = WatermarkPositionConfig(imagePosition, nextImageX, nextImageY)
-                                    val nextTextPlacement = WatermarkPositionConfig(textPosition, nextTextX, nextTextY)
-                                    savedWmMode = wmMode
-                                    savedImagePlacement = nextImagePlacement
-                                    savedTextPlacement = nextTextPlacement
-                                    imageXInput = nextImageX.toString()
-                                    imageYInput = nextImageY.toString()
-                                    textXInput = nextTextX.toString()
-                                    textYInput = nextTextY.toString()
-                                    savedAddTimestamp = addTimestamp
-                                    savedTimestampPosition = timestampPosition
-                                    prefs.edit()
-                                        .putString("wm_mode", wmMode)
-                                        .putWatermarkPositionConfig("image", nextImagePlacement)
-                                        .putWatermarkPositionConfig("text", nextTextPlacement)
-                                        .putBoolean("add_timestamp", addTimestamp)
-                                        .putString("timestamp_position", timestampPosition)
-                                        .apply()
-                                    ImageProcessor.requestQuickTileUpdate(context)
-                                    Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
-                                }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("Save")
+                                if (hasUnsavedWatermark) {
+                                    TextButton(
+                                        onClick = {
+                                            wmMode = savedWmMode
+                                            imagePosition = savedImagePlacement.position
+                                            imageXInput = savedImagePlacement.x.toString()
+                                            imageYInput = savedImagePlacement.y.toString()
+                                            textPosition = savedTextPlacement.position
+                                            textXInput = savedTextPlacement.x.toString()
+                                            textYInput = savedTextPlacement.y.toString()
+                                            addTimestamp = savedAddTimestamp
+                                            timestampPosition = savedTimestampPosition
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "Discard",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Button(
+                                    enabled = !missingWmAsset,
+                                    colors = saveButtonColors(hasUnsavedWatermark && !missingWmAsset),
+                                    onClick = {
+                                        if (missingWmAsset) {
+                                            Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                        val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
+                                        val nextImageX = if (needImageCustom) {
+                                            imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                                Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                        } else {
+                                            savedImagePlacement.x
+                                        }
+                                        val nextImageY = if (needImageCustom) {
+                                            imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                                Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                        } else {
+                                            savedImagePlacement.y
+                                        }
+                                        val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
+                                        val nextTextX = if (needTextCustom) {
+                                            textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                                Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                        } else {
+                                            savedTextPlacement.x
+                                        }
+                                        val nextTextY = if (needTextCustom) {
+                                            textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                                Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                        } else {
+                                            savedTextPlacement.y
+                                        }
+                                        val nextImagePlacement = WatermarkPositionConfig(imagePosition, nextImageX, nextImageY)
+                                        val nextTextPlacement = WatermarkPositionConfig(textPosition, nextTextX, nextTextY)
+                                        savedWmMode = wmMode
+                                        savedImagePlacement = nextImagePlacement
+                                        savedTextPlacement = nextTextPlacement
+                                        imageXInput = nextImageX.toString()
+                                        imageYInput = nextImageY.toString()
+                                        textXInput = nextTextX.toString()
+                                        textYInput = nextTextY.toString()
+                                        savedAddTimestamp = addTimestamp
+                                        savedTimestampPosition = timestampPosition
+                                        prefs.edit()
+                                            .putString("wm_mode", wmMode)
+                                            .putWatermarkPositionConfig("image", nextImagePlacement)
+                                            .putWatermarkPositionConfig("text", nextTextPlacement)
+                                            .putBoolean("add_timestamp", addTimestamp)
+                                            .putString("timestamp_position", timestampPosition)
+                                            .apply()
+                                        ImageProcessor.requestQuickTileUpdate(context)
+                                        Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Text("Save")
+                                }
                             }
                         }
                     }
@@ -1270,13 +1375,13 @@ fun ScreenshotCropperScreen(
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = "Custom Watermark Margin",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
                         if (!expandCustomMargin) {
                             Text(
                                 text = if (hasUnsavedMargin) "Unsaved · ${marginSummary}" else marginSummary,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (hasUnsavedMargin) FontWeight.Medium else FontWeight.Normal,
                                 color = if (hasUnsavedMargin) unsavedNoteColor else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1294,7 +1399,7 @@ fun ScreenshotCropperScreen(
                         ) {
                             Text(
                                 text = "Distance from the cropped edge for corner watermarks (0 = flush).",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1326,26 +1431,37 @@ fun ScreenshotCropperScreen(
                                 ) {
                                     Text(
                                         text = "Unsaved watermark margin",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = unsavedNoteColor,
                                         modifier = Modifier.weight(1f).padding(end = 10.dp)
                                     )
-                                    Button(
-                                        colors = saveButtonColors(hasUnsavedMargin),
-                                        onClick = {
-                                            val marginVal = wmMarginInput.toIntOrNull()?.takeIf { it >= 0 }
-                                            if (marginVal == null) {
-                                                Toast.makeText(context, "Enter valid watermark margin (>= 0)", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                savedWmMargin = marginVal
-                                                wmMarginInput = marginVal.toString()
-                                                prefs.edit().putInt("wm_margin", marginVal).apply()
-                                                Toast.makeText(context, "Watermark margin saved", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text("Save")
+                                        TextButton(onClick = { wmMarginInput = savedWmMargin.toString() }) {
+                                            Text(
+                                                text = "Discard",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Button(
+                                            colors = saveButtonColors(hasUnsavedMargin),
+                                            onClick = {
+                                                val marginVal = wmMarginInput.toIntOrNull()?.takeIf { it >= 0 }
+                                                if (marginVal == null) {
+                                                    Toast.makeText(context, "Enter valid watermark margin (>= 0)", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    savedWmMargin = marginVal
+                                                    wmMarginInput = marginVal.toString()
+                                                    prefs.edit().putInt("wm_margin", marginVal).apply()
+                                                    Toast.makeText(context, "Watermark margin saved", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        ) {
+                                            Text("Save")
+                                        }
                                     }
                                 }
                             }
@@ -1384,13 +1500,13 @@ fun ScreenshotCropperScreen(
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = "Notification & Quick Tile",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
                         if (!expandNotifControls) {
                             Text(
                                 text = notifSummary,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1438,7 +1554,7 @@ fun ScreenshotCropperScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = "Notification tap",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1475,7 +1591,7 @@ fun ScreenshotCropperScreen(
                             ) {
                                 Text(
                                     text = "Notification buttons",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
@@ -1567,7 +1683,7 @@ fun ScreenshotCropperScreen(
                         } else {
                             Text(
                                 text = "Add the Screenshot CWM tile from your Quick Settings edit menu.",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1587,13 +1703,13 @@ fun ScreenshotCropperScreen(
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = "Set Custom Screen Size",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
                         if (!expandCustomScreen) {
                             Text(
                                 text = if (hasUnsavedScreen) "Unsaved · ${screenSummary}" else screenSummary,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (hasUnsavedScreen) FontWeight.Medium else FontWeight.Normal,
                                 color = if (hasUnsavedScreen) unsavedNoteColor else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1611,7 +1727,7 @@ fun ScreenshotCropperScreen(
                         ) {
                             Text(
                                 text = "Captures smaller than this skip cropping; fullscreen & long captures crop.",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1656,30 +1772,46 @@ fun ScreenshotCropperScreen(
                                 ) {
                                     Text(
                                         text = "Unsaved screen size",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = unsavedNoteColor,
                                         modifier = Modifier.weight(1f).padding(end = 10.dp)
                                     )
-                                    Button(
-                                        colors = saveButtonColors(hasUnsavedScreen),
-                                        onClick = {
-                                            val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
-                                            val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
-                                            if (rwVal == null || rhVal == null) {
-                                                Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                savedRefW = rwVal
-                                                savedRefH = rhVal
-                                                prefs.edit()
-                                                    .putInt("ref_screen_w", rwVal)
-                                                    .putInt("ref_screen_h", rhVal)
-                                                    .apply()
-                                                Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text("Save")
+                                        TextButton(
+                                            onClick = {
+                                                refWInput = savedRefW.toString()
+                                                refHInput = savedRefH.toString()
+                                            }
+                                        ) {
+                                            Text(
+                                                text = "Discard",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Button(
+                                            colors = saveButtonColors(hasUnsavedScreen),
+                                            onClick = {
+                                                val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
+                                                val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
+                                                if (rwVal == null || rhVal == null) {
+                                                    Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    savedRefW = rwVal
+                                                    savedRefH = rhVal
+                                                    prefs.edit()
+                                                        .putInt("ref_screen_w", rwVal)
+                                                        .putInt("ref_screen_h", rhVal)
+                                                        .apply()
+                                                    Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        ) {
+                                            Text("Save")
+                                        }
                                     }
                                 }
                             }
@@ -1984,7 +2116,6 @@ fun ScreenshotCropperScreen(
         TextWatermarkDialog(
             initialConfig = savedTextWm,
             hasSavedText = savedTextWm.hasText,
-            addTimestamp = addTimestamp,
             onSave = { nextConfig ->
                 savedTextWm = nextConfig
                 prefs.writeTextWatermark(nextConfig)

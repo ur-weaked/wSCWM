@@ -16,6 +16,7 @@ import android.os.Build
 import android.service.quicksettings.TileService
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.Surface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -64,7 +65,8 @@ data class TextWatermarkConfig(
     val opacity: Float = 0.85f,
     val layout: String = "single",
     val rotationDeg: Int = -30,
-    val spacingDp: Int = 72
+    val spacingDp: Int = 72,
+    val appendTimestamp: Boolean = false
 ) {
     val hasText: Boolean
         get() = text.trim().isNotEmpty()
@@ -75,7 +77,8 @@ data class ProcessOutcome(
     val cropBypassed: Boolean = false,
     val outputWidth: Int = 0,
     val outputHeight: Int = 0,
-    val outputSize: Long = 0L
+    val outputSize: Long = 0L,
+    val skippedWrite: Boolean = false
 )
 
 private class CountingOutputStream(private val target: OutputStream) : OutputStream() {
@@ -169,7 +172,12 @@ fun SharedPreferences.readTextWatermark(): TextWatermarkConfig = TextWatermarkCo
     opacity = getFloat("text_wm_opacity", 0.85f).coerceIn(0.15f, 1.0f),
     layout = if (getString("text_wm_layout", "single") == "repeating") "repeating" else "single",
     rotationDeg = getInt("text_wm_rotation", -30).coerceIn(-45, 45),
-    spacingDp = getInt("text_wm_spacing", 72).coerceIn(32, 160)
+    spacingDp = getInt("text_wm_spacing", 72).coerceIn(32, 160),
+    appendTimestamp = if (contains("text_wm_append_timestamp")) {
+        getBoolean("text_wm_append_timestamp", false)
+    } else {
+        getBoolean("add_timestamp", false)
+    }
 )
 
 fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
@@ -184,6 +192,7 @@ fun SharedPreferences.writeTextWatermark(config: TextWatermarkConfig) {
         .putString("text_wm_layout", if (config.layout == "repeating") "repeating" else "single")
         .putInt("text_wm_rotation", config.rotationDeg.coerceIn(-45, 45))
         .putInt("text_wm_spacing", config.spacingDp.coerceIn(32, 160))
+        .putBoolean("text_wm_append_timestamp", config.appendTimestamp)
         .apply()
 }
 
@@ -310,7 +319,8 @@ object ImageProcessor {
         activeMode: String,
         hasImage: Boolean,
         hasText: Boolean,
-        addTimestamp: Boolean
+        addTimestamp: Boolean,
+        hasAnyTrim: Boolean = true
     ): String {
         val label = resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
         return when {
@@ -319,7 +329,8 @@ object ImageProcessor {
             label == "Text" && addTimestamp -> "Text + TS"
             label == "Text" -> "Text"
             addTimestamp -> "Timestamp"
-            else -> "Crop only"
+            hasAnyTrim -> "Crop only"
+            else -> "Copy only"
         }
     }
 
@@ -392,6 +403,16 @@ object ImageProcessor {
         }
         val res = context.resources.displayMetrics
         return res.widthPixels.coerceAtLeast(1) to res.heightPixels.coerceAtLeast(1)
+    }
+
+    fun shouldSwapLandscapeSides(context: Context): Boolean {
+        return try {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            val rotation = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation
+            rotation == Surface.ROTATION_270
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun planCrop(
@@ -727,14 +748,40 @@ object ImageProcessor {
             }
 
             val orig = original ?: return@withContext ProcessOutcome(false)
+            val effectiveLandscape = if (shouldSwapLandscapeSides(context)) {
+                TrimInsets(
+                    top = landscapeTrim.top,
+                    left = landscapeTrim.right,
+                    right = landscapeTrim.left,
+                    bottom = landscapeTrim.bottom
+                )
+            } else {
+                landscapeTrim
+            }
             val plan = planCrop(
                 srcW = orig.width,
                 srcH = orig.height,
                 refW = refScreenWidth,
                 refH = refScreenHeight,
                 portrait = portraitTrim,
-                landscape = landscapeTrim
+                landscape = effectiveLandscape
             )
+            val hasImageWm = watermarkMode == "image" && watermarkFile != null && watermarkFile.exists()
+            val hasTextWm = watermarkMode == "text" && textWatermark.hasText
+            val drawStandaloneTs = addTimestamp && watermarkMode != "text"
+            val noCrop = plan.bypassCrop || (
+                plan.left == 0 && plan.top == 0 && plan.width == orig.width && plan.height == orig.height
+            )
+            if (noCrop && !hasImageWm && !hasTextWm && !drawStandaloneTs) {
+                return@withContext ProcessOutcome(
+                    success = true,
+                    cropBypassed = true,
+                    outputWidth = orig.width,
+                    outputHeight = orig.height,
+                    outputSize = 0L,
+                    skippedWrite = true
+                )
+            }
 
             cropped = if (plan.bypassCrop) {
                 orig
@@ -754,8 +801,8 @@ object ImageProcessor {
             original = null
 
             val density = context.resources.displayMetrics.density
-            if (watermarkMode == "image" && watermarkFile != null && watermarkFile.exists()) {
-                watermark = BitmapFactory.decodeFile(watermarkFile.absolutePath)
+            if (hasImageWm) {
+                watermark = BitmapFactory.decodeFile(watermarkFile!!.absolutePath)
                 val wm = watermark
                 if (wm != null) {
                     val placement = planWatermark(
@@ -776,7 +823,7 @@ object ImageProcessor {
                     }
                     canvas.drawBitmap(finalWm, placement.x, placement.y, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                 }
-            } else if (watermarkMode == "text" && textWatermark.hasText) {
+            } else if (hasTextWm) {
                 drawTextWatermark(
                     canvas = canvas,
                     originX = 0f,
@@ -789,11 +836,11 @@ object ImageProcessor {
                     customX = watermarkX,
                     customY = watermarkY,
                     margin = watermarkMargin,
-                    addTimestamp = addTimestamp
+                    addTimestamp = textWatermark.appendTimestamp
                 )
             }
 
-            if (addTimestamp && watermarkMode != "text") {
+            if (drawStandaloneTs) {
                 drawTimestamp(
                     canvas = canvas,
                     originX = 0f,

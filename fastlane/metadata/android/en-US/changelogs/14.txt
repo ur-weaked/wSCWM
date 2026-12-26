@@ -1,0 +1,8 @@
+4.3.5
+
+Improved since 4.3.1
+- Larger, easier-to-read main screen text.
+- Landscape trim swaps Left/Right by rotation, with camera-side note, unsaved Saved: hint, Discard buttons, and proper 0 entry.
+- Matched Watermark preview slots for None/Image/Text, subtle PNG checkerboard, filename below preview, and separate Image/Text positions.
+- Text inline Timestamp moved into Edit Text; notification/popup toggles stay context-aware.
+- No-edit captures copy untouched (Copy only tile).

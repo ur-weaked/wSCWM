@@ -80,16 +80,22 @@ class ScreenshotTileService : TileService() {
         val tile = qsTile ?: return
         val prefs = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         val hasImage = File(filesDir, "watermark.png").exists()
-        val hasText = prefs.readTextWatermark().hasText
+        val textWm = prefs.readTextWatermark()
+        val hasText = textWm.hasText
         val activeMode = prefs.readWatermarkMode(hasImageFile = hasImage)
-        val addTimestamp = prefs.getBoolean("add_timestamp", false)
+        val hasAnyTrim = prefs.readTrim("p").hasAny || prefs.readTrim("l").hasAny
+        val effectiveTimestamp = if (activeMode == "text" && hasText) {
+            textWm.appendTimestamp
+        } else {
+            prefs.getBoolean("add_timestamp", false)
+        }
         val modeLabel = ImageProcessor.resolveActiveWatermarkLabel(activeMode, hasImage, hasText)
         val iconRes = when {
-            modeLabel == "Image" && addTimestamp -> R.drawable.ic_qs_image_dot
+            modeLabel == "Image" && effectiveTimestamp -> R.drawable.ic_qs_image_dot
             modeLabel == "Image" -> R.drawable.ic_qs_image
-            modeLabel == "Text" && addTimestamp -> R.drawable.ic_qs_text_dot
+            modeLabel == "Text" && effectiveTimestamp -> R.drawable.ic_qs_text_dot
             modeLabel == "Text" -> R.drawable.ic_qs_text
-            addTimestamp -> R.drawable.ic_qs_timestamp
+            effectiveTimestamp -> R.drawable.ic_qs_timestamp
             else -> R.drawable.ic_stat_cwm
         }
         tile.label = if (running) {
@@ -97,7 +103,8 @@ class ScreenshotTileService : TileService() {
                 activeMode = activeMode,
                 hasImage = hasImage,
                 hasText = hasText,
-                addTimestamp = addTimestamp
+                addTimestamp = effectiveTimestamp,
+                hasAnyTrim = hasAnyTrim
             )
         } else {
             "Paused"

@@ -174,12 +174,13 @@ private fun QuickWatermarkPopup(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     val imagePreview = remember { loadWatermarkThumbnail(File(context.filesDir, "watermark.png"), maxPx = 256) }
-    val textWm = remember { prefs.readTextWatermark() }
+    var textWm by remember { mutableStateOf(prefs.readTextWatermark()) }
     val hasImage = remember { imagePreview != null }
-    val hasText = remember { textWm.hasText }
+    val hasText = textWm.hasText
 
     var wmMode by remember { mutableStateOf(prefs.readWatermarkMode(hasImageFile = hasImage)) }
     var addTimestamp by remember { mutableStateOf(prefs.getBoolean("add_timestamp", false)) }
+    val effectiveTimestamp = if (wmMode == "text" && hasText) textWm.appendTimestamp else addTimestamp
     var missingHint by remember { mutableStateOf<String?>(null) }
 
     val modes = listOf(
@@ -439,9 +440,15 @@ private fun QuickWatermarkPopup(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Switch) {
-                            val next = !addTimestamp
-                            addTimestamp = next
-                            prefs.edit().putBoolean("add_timestamp", next).apply()
+                            if (wmMode == "text" && hasText) {
+                                val updated = textWm.copy(appendTimestamp = !textWm.appendTimestamp)
+                                textWm = updated
+                                prefs.writeTextWatermark(updated)
+                            } else {
+                                val next = !addTimestamp
+                                addTimestamp = next
+                                prefs.edit().putBoolean("add_timestamp", next).apply()
+                            }
                             ImageProcessor.requestQuickTileUpdate(context)
                         }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
@@ -455,7 +462,7 @@ private fun QuickWatermarkPopup(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Switch(
-                        checked = addTimestamp,
+                        checked = effectiveTimestamp,
                         onCheckedChange = null,
                         modifier = Modifier.scale(0.82f)
                     )

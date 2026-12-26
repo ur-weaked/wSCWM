@@ -140,7 +140,7 @@ internal fun CollapsibleGlassCard(
                 if (!expanded) {
                     Text(
                         text = if (showCollapsedUnsaved) "Unsaved · ${summary}" else summary,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (showCollapsedUnsaved) FontWeight.Medium else FontWeight.Normal,
                         color = if (showCollapsedUnsaved) unsavedColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -218,13 +218,13 @@ internal fun CircularToggleRow(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
