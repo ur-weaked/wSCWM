@@ -1,0 +1,6 @@
+4.3.2
+
+Improved
+- Refined the quick watermark popup with cleaner sizing, a balanced Timestamp switch, a plain Close button, and a larger split-background text preview.
+- Redesigned the Watermark preview card with side-by-side actions, a bare wrapped filename for images, and a split-background preview for text.
+- Added checkmarks to selected chips (keeping Portrait / Landscape clean as tabs) and hid redundant watermark status text on the notification when the toggle button is shown.

@@ -16,7 +16,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -357,11 +356,6 @@ private fun QuickWatermarkPopup(
                                     val isDarkText = remember(colorInt) {
                                         ImageProcessor.isDarkColorInt(colorInt)
                                     }
-                                    val swatchBg = if (isDarkText) {
-                                        Color.White.copy(alpha = 0.88f)
-                                    } else {
-                                        Color(0xFF111827).copy(alpha = 0.72f)
-                                    }
                                     val previewShadow = if (textWm.shadow) {
                                         Shadow(
                                             color = if (isDarkText) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.8f),
@@ -374,34 +368,35 @@ private fun QuickWatermarkPopup(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .clickable { onOpenApp("watermark") }
-                                            .padding(horizontal = 10.dp),
+                                            .clickable { onOpenApp("watermark") },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(swatchBg)
-                                                .border(
-                                                    width = 0.8.dp,
-                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                                    shape = RoundedCornerShape(10.dp)
-                                                )
-                                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = ImageProcessor.sanitizeWatermarkText(textWm.text).trim(),
-                                                style = TextStyle(
-                                                    color = Color(colorInt).copy(alpha = textWm.opacity.coerceIn(0.35f, 1f)),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    shadow = previewShadow
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                        Row(modifier = Modifier.fillMaxSize()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .background(Color.White)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .background(Color.Black)
                                             )
                                         }
+                                        Text(
+                                            text = ImageProcessor.sanitizeWatermarkText(textWm.text).trim(),
+                                            style = TextStyle(
+                                                color = Color(colorInt).copy(alpha = textWm.opacity.coerceIn(0.35f, 1f)),
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                shadow = previewShadow
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                        )
                                     }
                                 }
                                 "missing_image", "missing_text" -> {
@@ -455,13 +450,14 @@ private fun QuickWatermarkPopup(
                 ) {
                     Text(
                         text = "Timestamp",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Switch(
                         checked = addTimestamp,
-                        onCheckedChange = null
+                        onCheckedChange = null,
+                        modifier = Modifier.scale(0.82f)
                     )
                 }
 
@@ -473,8 +469,11 @@ private fun QuickWatermarkPopup(
                     TextButton(onClick = { onOpenApp(null) }) {
                         Text("Open app")
                     }
-                    FilledTonalButton(onClick = onClose) {
-                        Text("Close")
+                    TextButton(onClick = onClose) {
+                        Text(
+                            text = "Close",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
