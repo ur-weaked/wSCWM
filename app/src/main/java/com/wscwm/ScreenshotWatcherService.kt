@@ -221,15 +221,16 @@ class ScreenshotWatcherService : Service() {
         val portraitTrim = prefs.readTrim("p")
         val landscapeTrim = prefs.readTrim("l")
 
-        val wmPosition = prefs.getString("wm_position", "bottom-right") ?: "bottom-right"
-        val wmX = prefs.getInt("wm_x", 24).coerceAtLeast(0)
-        val wmY = prefs.getInt("wm_y", 24).coerceAtLeast(0)
+        val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
+        val wmMode = prefs.readWatermarkMode(hasImageFile = watermarkFile != null)
+        val wmPlacement = prefs.readWatermarkPlacement(wmMode)
+        val wmPosition = wmPlacement.position
+        val wmX = wmPlacement.x
+        val wmY = wmPlacement.y
         val wmMargin = prefs.readWatermarkMargin()
         val addTimestamp = prefs.getBoolean("add_timestamp", false)
         val timestampPosition = prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center"
         val playDingOnCopy = prefs.getBoolean("play_ding_on_copy", true)
-        val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
-        val wmMode = prefs.readWatermarkMode(hasImageFile = watermarkFile != null)
         val textWm = prefs.readTextWatermark()
 
         val rootTreeUri = Uri.parse(treeUriStr)

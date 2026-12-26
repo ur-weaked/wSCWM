@@ -58,7 +58,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -225,14 +227,15 @@ fun ScreenshotCropperScreen(
     }
     var wmMode by remember { mutableStateOf(savedWmMode) }
     var savedTextWm by remember { mutableStateOf(prefs.readTextWatermark()) }
-    var savedWmPosition by remember {
-        mutableStateOf(prefs.getString("wm_position", "bottom-right") ?: "bottom-right")
-    }
-    var savedWmX by remember { mutableStateOf(prefs.getInt("wm_x", 24).coerceAtLeast(0)) }
-    var savedWmY by remember { mutableStateOf(prefs.getInt("wm_y", 24).coerceAtLeast(0)) }
-    var watermarkPosition by remember { mutableStateOf(savedWmPosition) }
-    var watermarkXInput by remember { mutableStateOf(savedWmX.toString()) }
-    var watermarkYInput by remember { mutableStateOf(savedWmY.toString()) }
+    var savedImagePlacement by remember { mutableStateOf(prefs.readWatermarkPlacement("image")) }
+    var savedTextPlacement by remember { mutableStateOf(prefs.readWatermarkPlacement("text")) }
+    var imagePosition by remember { mutableStateOf(savedImagePlacement.position) }
+    var imageXInput by remember { mutableStateOf(savedImagePlacement.x.toString()) }
+    var imageYInput by remember { mutableStateOf(savedImagePlacement.y.toString()) }
+    var textPosition by remember { mutableStateOf(savedTextPlacement.position) }
+    var textXInput by remember { mutableStateOf(savedTextPlacement.x.toString()) }
+    var textYInput by remember { mutableStateOf(savedTextPlacement.y.toString()) }
+    var wmTypeRowWidthPx by remember { mutableStateOf(0) }
     var savedAddTimestamp by remember { mutableStateOf(prefs.getBoolean("add_timestamp", false)) }
     var savedTimestampPosition by remember {
         mutableStateOf(prefs.getString("timestamp_position", "bottom-center") ?: "bottom-center")
@@ -403,8 +406,13 @@ fun ScreenshotCropperScreen(
         "bottom-right" to "Bottom Right",
         "custom" to "Custom X/Y"
     )
-    val selectedPositionLabel = positions.firstOrNull { it.first == watermarkPosition }?.second ?: "Bottom Right"
-    val savedPositionLabel = positions.firstOrNull { it.first == savedWmPosition }?.second ?: "Bottom Right"
+    val activeWatermarkPosition = if (wmMode == "text") textPosition else imagePosition
+    val activeSavedPlacement = if (wmMode == "text") savedTextPlacement else savedImagePlacement
+    val activeWatermarkXInput = if (wmMode == "text") textXInput else imageXInput
+    val activeWatermarkYInput = if (wmMode == "text") textYInput else imageYInput
+    val selectedPositionLabel = positions.firstOrNull { it.first == activeWatermarkPosition }?.second ?: "Bottom Right"
+    val savedImagePositionLabel = positions.firstOrNull { it.first == savedImagePlacement.position }?.second ?: "Bottom Right"
+    val savedTextPositionLabel = positions.firstOrNull { it.first == savedTextPlacement.position }?.second ?: "Bottom Right"
 
     val isEditingLandscape = editingOrientation == "landscape"
     val activeInputs = if (isEditingLandscape) landscapeInputs else portraitInputs
@@ -430,8 +438,8 @@ fun ScreenshotCropperScreen(
         landscape = previewLandscapeTrim
     )
     val activePreviewTrim = if (previewW > previewH) previewLandscapeTrim else previewPortraitTrim
-    val watermarkX = watermarkXInput.toIntOrNull()?.coerceAtLeast(0) ?: savedWmX
-    val watermarkY = watermarkYInput.toIntOrNull()?.coerceAtLeast(0) ?: savedWmY
+    val watermarkX = activeWatermarkXInput.toIntOrNull()?.coerceAtLeast(0) ?: activeSavedPlacement.x
+    val watermarkY = activeWatermarkYInput.toIntOrNull()?.coerceAtLeast(0) ?: activeSavedPlacement.y
     val watermarkMargin = wmMarginInput.toIntOrNull()?.coerceAtLeast(0) ?: savedWmMargin
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -462,15 +470,21 @@ fun ScreenshotCropperScreen(
         (wmMode == "text" && !savedTextWm.hasText)
     val missingWmAssetMessage =
         if (wmMode == "image" && !hasImageWatermark) "Select a PNG image first" else "Create text watermark first"
-    val hasUnsavedWmCustom = usesPositionDropdown && watermarkPosition == "custom" && (
-        watermarkXInput.toIntOrNull() != savedWmX ||
-        watermarkYInput.toIntOrNull() != savedWmY
+    val hasUnsavedImageCustom = imagePosition == "custom" && (
+        imageXInput.toIntOrNull() != savedImagePlacement.x ||
+        imageYInput.toIntOrNull() != savedImagePlacement.y
     )
+    val hasUnsavedTextCustom = textPosition == "custom" && (
+        textXInput.toIntOrNull() != savedTextPlacement.x ||
+        textYInput.toIntOrNull() != savedTextPlacement.y
+    )
+    val hasUnsavedImagePos = imagePosition != savedImagePlacement.position || hasUnsavedImageCustom
+    val hasUnsavedTextPos = textPosition != savedTextPlacement.position || hasUnsavedTextCustom
     val hasUnsavedTsPos = (addTimestamp || savedAddTimestamp) && wmMode != "text" && timestampPosition != savedTimestampPosition
     val hasUnsavedWatermark =
         wmMode != savedWmMode ||
-        (usesPositionDropdown && watermarkPosition != savedWmPosition) ||
-        hasUnsavedWmCustom ||
+        hasUnsavedImagePos ||
+        hasUnsavedTextPos ||
         addTimestamp != savedAddTimestamp ||
         hasUnsavedTsPos
     val watermarkStatusText = when {
@@ -573,7 +587,7 @@ fun ScreenshotCropperScreen(
                             watermarkMode = wmMode,
                             hasWatermark = hasImageWatermark,
                             watermarkPreview = watermarkPreview,
-                            watermarkPosition = watermarkPosition,
+                            watermarkPosition = activeWatermarkPosition,
                             watermarkX = watermarkX,
                             watermarkY = watermarkY,
                             textWatermark = savedTextWm,
@@ -717,9 +731,9 @@ fun ScreenshotCropperScreen(
             val savedTsLabel = if (savedTimestampPosition == "top-center") "Top Center" else "Bottom Center"
             val watermarkSummary = buildList {
                 if (savedWmMode == "image" && hasImageWatermark) {
-                    add("Image · ${watermarkName ?: "watermark.png"} · ${savedPositionLabel}")
+                    add("Image · ${watermarkName ?: "watermark.png"} · ${savedImagePositionLabel}")
                 } else if (savedWmMode == "text" && savedTextWm.hasText) {
-                    val layoutSuffix = if (savedTextWm.layout == "repeating") "Repeating" else savedPositionLabel
+                    val layoutSuffix = if (savedTextWm.layout == "repeating") "Repeating" else savedTextPositionLabel
                     add("Text · \"${savedTextWm.text.trim()}\" · ${layoutSuffix}")
                 }
                 if (savedAddTimestamp) {
@@ -740,7 +754,10 @@ fun ScreenshotCropperScreen(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.onSizeChanged { wmTypeRowWidthPx = it.width }
+                ) {
                     OrientationChip(
                         label = "None",
                         selected = wmMode == "none",
@@ -764,6 +781,7 @@ fun ScreenshotCropperScreen(
                     )
                 }
 
+                val wmTypeRowWidthDp = with(LocalDensity.current) { wmTypeRowWidthPx.toDp() }
                 when (wmMode) {
                     "none" -> {
                         Text(
@@ -781,184 +799,220 @@ fun ScreenshotCropperScreen(
                         }
                     }
                     "image" -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
+                            val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
+                                wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
+                            } else {
+                                maxPreviewWidth
+                            }
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                                contentAlignment = Alignment.CenterStart
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                if (hasImageWatermark) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        if (watermarkPreview != null) {
-                                            Image(
-                                                bitmap = watermarkPreview!!,
-                                                contentDescription = "Saved watermark preview",
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                                    .padding(4.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .width(previewWidth)
+                                        .heightIn(min = 48.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (hasImageWatermark) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (watermarkPreview != null) {
+                                                Image(
+                                                    bitmap = watermarkPreview!!,
+                                                    contentDescription = "Saved watermark preview",
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        .padding(4.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = extractBaseFileName(watermarkName),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
+                                    } else {
                                         Text(
-                                            text = extractBaseFileName(watermarkName),
+                                            text = "No PNG selected yet.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        text = "No PNG selected yet.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.width(96.dp),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                TextButton(
-                                    onClick = { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(28.dp)
-                                ) {
-                                    Text(
-                                        text = if (hasImageWatermark) "Change PNG" else "Select PNG",
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                                if (hasImageWatermark) {
-                                    TextButton(
-                                        onClick = { showClearWatermarkDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(28.dp)
-                                    ) {
-                                        Text(
-                                            text = "Clear",
-                                            style = MaterialTheme.typography.labelLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.Start,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 28.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(
+                                            text = if (hasImageWatermark) "Change PNG" else "Select PNG",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (hasImageWatermark) {
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { showClearWatermarkDialog = true }
+                                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Text(
+                                                text = "Clear",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                     else -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
+                            val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
+                                wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
+                            } else {
+                                maxPreviewWidth
+                            }
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                if (savedTextWm.hasText) {
-                                    val colorInt = remember(savedTextWm.colorHex) {
-                                        ImageProcessor.parseTextColorInt(savedTextWm.colorHex)
-                                    }
-                                    val isDarkText = remember(colorInt) {
-                                        ImageProcessor.isDarkColorInt(colorInt)
-                                    }
-                                    val previewShadow = if (savedTextWm.shadow) {
-                                        Shadow(
-                                            color = if (isDarkText) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.8f),
-                                            offset = Offset(1f, 1.5f),
-                                            blurRadius = 3f
+                                Box(
+                                    modifier = Modifier
+                                        .width(previewWidth)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (savedTextWm.hasText) {
+                                        val colorInt = remember(savedTextWm.colorHex) {
+                                            ImageProcessor.parseTextColorInt(savedTextWm.colorHex)
+                                        }
+                                        val isDarkText = remember(colorInt) {
+                                            ImageProcessor.isDarkColorInt(colorInt)
+                                        }
+                                        val previewShadow = if (savedTextWm.shadow) {
+                                            Shadow(
+                                                color = if (isDarkText) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.8f),
+                                                offset = Offset(1f, 1.5f),
+                                                blurRadius = 3f
+                                            )
+                                        } else {
+                                            null
+                                        }
+                                        Row(modifier = Modifier.fillMaxSize()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .background(Color.White)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .background(Color.Black)
+                                            )
+                                        }
+                                        Text(
+                                            text = ImageProcessor.sanitizeWatermarkText(savedTextWm.text).trim(),
+                                            style = TextStyle(
+                                                color = Color(colorInt).copy(alpha = savedTextWm.opacity.coerceIn(0.35f, 1f)),
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                shadow = previewShadow
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 10.dp)
                                         )
                                     } else {
-                                        null
-                                    }
-                                    Row(modifier = Modifier.fillMaxSize()) {
                                         Box(
                                             modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                                .background(Color.White)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                                .background(Color.Black)
-                                        )
+                                                .fillMaxSize()
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "No text watermark set yet.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = ImageProcessor.sanitizeWatermarkText(savedTextWm.text).trim(),
-                                        style = TextStyle(
-                                            color = Color(colorInt).copy(alpha = savedTextWm.opacity.coerceIn(0.35f, 1f)),
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            shadow = previewShadow
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp)
-                                    )
-                                } else {
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.Start,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
-                                        contentAlignment = Alignment.Center
+                                            .heightIn(min = 28.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showTextWatermarkDialog = true }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.CenterStart
                                     ) {
                                         Text(
-                                            text = "No text watermark set yet.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = if (savedTextWm.hasText) "Edit Text" else "Create Text",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.width(96.dp),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                TextButton(
-                                    onClick = { showTextWatermarkDialog = true },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(28.dp)
-                                ) {
-                                    Text(
-                                        text = if (savedTextWm.hasText) "Edit Text" else "Create Text",
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                                if (savedTextWm.hasText) {
-                                    TextButton(
-                                        onClick = { showClearWatermarkDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(28.dp)
-                                    ) {
-                                        Text(
-                                            text = "Clear",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                    if (savedTextWm.hasText) {
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { showClearWatermarkDialog = true }
+                                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Text(
+                                                text = "Clear",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -982,7 +1036,11 @@ fun ScreenshotCropperScreen(
                             value = selectedPositionLabel,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Watermark Position") },
+                            label = {
+                                Text(
+                                    if (wmMode == "text") "Text Watermark Position" else "Image Watermark Position"
+                                )
+                            },
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = wmDropdownExpanded)
                             },
@@ -1008,7 +1066,7 @@ fun ScreenshotCropperScreen(
                             border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                         ) {
                             positions.forEach { (id, label) ->
-                                val isSelected = id == watermarkPosition
+                                val isSelected = id == activeWatermarkPosition
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -1028,7 +1086,11 @@ fun ScreenshotCropperScreen(
                                             if (isSelected) AppGreen.copy(alpha = 0.16f) else Color.Transparent
                                         ),
                                     onClick = {
-                                        watermarkPosition = id
+                                        if (wmMode == "text") {
+                                            textPosition = id
+                                        } else {
+                                            imagePosition = id
+                                        }
                                         wmDropdownExpanded = false
                                     }
                                 )
@@ -1036,18 +1098,22 @@ fun ScreenshotCropperScreen(
                         }
                     }
 
-                    if (watermarkPosition == "custom") {
+                    if (activeWatermarkPosition == "custom") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             NumberTextField(
-                                value = watermarkXInput,
-                                onValueChange = { watermarkXInput = it },
-                                label = "Watermark X",
+                                value = activeWatermarkXInput,
+                                onValueChange = {
+                                    if (wmMode == "text") textXInput = it else imageXInput = it
+                                },
+                                label = if (wmMode == "text") "Text X" else "Image X",
                                 modifier = Modifier.weight(1f)
                             )
                             NumberTextField(
-                                value = watermarkYInput,
-                                onValueChange = { watermarkYInput = it },
-                                label = "Watermark Y",
+                                value = activeWatermarkYInput,
+                                onValueChange = {
+                                    if (wmMode == "text") textYInput = it else imageYInput = it
+                                },
+                                label = if (wmMode == "text") "Text Y" else "Image Y",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1106,39 +1172,58 @@ fun ScreenshotCropperScreen(
                                         Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
                                         return@Button
                                     }
-                                    if (usesPositionDropdown && watermarkPosition == "custom") {
-                                        val xVal = watermarkXInput.toIntOrNull()?.takeIf { it >= 0 }
-                                        val yVal = watermarkYInput.toIntOrNull()?.takeIf { it >= 0 }
-                                        if (xVal == null || yVal == null) {
-                                            Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                    val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
+                                    val nextImageX = if (needImageCustom) {
+                                        imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                            Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
                                             return@Button
                                         }
-                                        savedWmX = xVal
-                                        savedWmY = yVal
-                                        savedWmMode = wmMode
-                                        savedWmPosition = watermarkPosition
-                                        savedAddTimestamp = addTimestamp
-                                        savedTimestampPosition = timestampPosition
-                                        prefs.edit()
-                                            .putString("wm_mode", wmMode)
-                                            .putString("wm_position", watermarkPosition)
-                                            .putInt("wm_x", xVal)
-                                            .putInt("wm_y", yVal)
-                                            .putBoolean("add_timestamp", addTimestamp)
-                                            .putString("timestamp_position", timestampPosition)
-                                            .apply()
                                     } else {
-                                        savedWmMode = wmMode
-                                        savedWmPosition = watermarkPosition
-                                        savedAddTimestamp = addTimestamp
-                                        savedTimestampPosition = timestampPosition
-                                        prefs.edit()
-                                            .putString("wm_mode", wmMode)
-                                            .putString("wm_position", watermarkPosition)
-                                            .putBoolean("add_timestamp", addTimestamp)
-                                            .putString("timestamp_position", timestampPosition)
-                                            .apply()
+                                        savedImagePlacement.x
                                     }
+                                    val nextImageY = if (needImageCustom) {
+                                        imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                            Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                    } else {
+                                        savedImagePlacement.y
+                                    }
+                                    val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
+                                    val nextTextX = if (needTextCustom) {
+                                        textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                            Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                    } else {
+                                        savedTextPlacement.x
+                                    }
+                                    val nextTextY = if (needTextCustom) {
+                                        textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                                            Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                    } else {
+                                        savedTextPlacement.y
+                                    }
+                                    val nextImagePlacement = WatermarkPlacement(imagePosition, nextImageX, nextImageY)
+                                    val nextTextPlacement = WatermarkPlacement(textPosition, nextTextX, nextTextY)
+                                    savedWmMode = wmMode
+                                    savedImagePlacement = nextImagePlacement
+                                    savedTextPlacement = nextTextPlacement
+                                    imageXInput = nextImageX.toString()
+                                    imageYInput = nextImageY.toString()
+                                    textXInput = nextTextX.toString()
+                                    textYInput = nextTextY.toString()
+                                    savedAddTimestamp = addTimestamp
+                                    savedTimestampPosition = timestampPosition
+                                    prefs.edit()
+                                        .putString("wm_mode", wmMode)
+                                        .putWatermarkPlacement("image", nextImagePlacement)
+                                        .putWatermarkPlacement("text", nextTextPlacement)
+                                        .putBoolean("add_timestamp", addTimestamp)
+                                        .putString("timestamp_position", timestampPosition)
+                                        .apply()
                                     ImageProcessor.requestQuickTileUpdate(context)
                                     Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
                                 }
@@ -1691,21 +1776,39 @@ fun ScreenshotCropperScreen(
                 Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
                 return
             }
-            val nextX = if (usesPositionDropdown && watermarkPosition == "custom") {
-                watermarkXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+            val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
+            val nextImageX = if (needImageCustom) {
+                imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                    Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
                     return
                 }
             } else {
-                savedWmX
+                savedImagePlacement.x
             }
-            val nextY = if (usesPositionDropdown && watermarkPosition == "custom") {
-                watermarkYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Watermark X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+            val nextImageY = if (needImageCustom) {
+                imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                    Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
                     return
                 }
             } else {
-                savedWmY
+                savedImagePlacement.y
+            }
+            val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
+            val nextTextX = if (needTextCustom) {
+                textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                    Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            } else {
+                savedTextPlacement.x
+            }
+            val nextTextY = if (needTextCustom) {
+                textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                    Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            } else {
+                savedTextPlacement.y
             }
             val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 } ?: run {
                 Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
@@ -1725,17 +1828,21 @@ fun ScreenshotCropperScreen(
             prefs.writeTrim("p", nextPortrait)
             prefs.writeTrim("l", nextLandscape)
 
+            val nextImagePlacement = WatermarkPlacement(imagePosition, nextImageX, nextImageY)
+            val nextTextPlacement = WatermarkPlacement(textPosition, nextTextX, nextTextY)
             savedWmMode = wmMode
-            savedWmPosition = watermarkPosition
-            savedWmX = nextX
-            savedWmY = nextY
+            savedImagePlacement = nextImagePlacement
+            savedTextPlacement = nextTextPlacement
+            imageXInput = nextImageX.toString()
+            imageYInput = nextImageY.toString()
+            textXInput = nextTextX.toString()
+            textYInput = nextTextY.toString()
             savedAddTimestamp = addTimestamp
             savedTimestampPosition = timestampPosition
             prefs.edit()
                 .putString("wm_mode", wmMode)
-                .putString("wm_position", watermarkPosition)
-                .putInt("wm_x", nextX)
-                .putInt("wm_y", nextY)
+                .putWatermarkPlacement("image", nextImagePlacement)
+                .putWatermarkPlacement("text", nextTextPlacement)
                 .putBoolean("add_timestamp", addTimestamp)
                 .putString("timestamp_position", timestampPosition)
                 .apply()
@@ -1816,9 +1923,12 @@ fun ScreenshotCropperScreen(
                     portraitInputs = TrimFieldInputs.from(savedPortrait)
                     landscapeInputs = TrimFieldInputs.from(savedLandscape)
                     wmMode = savedWmMode
-                    watermarkPosition = savedWmPosition
-                    watermarkXInput = savedWmX.toString()
-                    watermarkYInput = savedWmY.toString()
+                    imagePosition = savedImagePlacement.position
+                    imageXInput = savedImagePlacement.x.toString()
+                    imageYInput = savedImagePlacement.y.toString()
+                    textPosition = savedTextPlacement.position
+                    textXInput = savedTextPlacement.x.toString()
+                    textYInput = savedTextPlacement.y.toString()
                     addTimestamp = savedAddTimestamp
                     timestampPosition = savedTimestampPosition
                     wmMarginInput = savedWmMargin.toString()
@@ -1904,7 +2014,7 @@ fun ScreenshotCropperScreen(
             watermarkMode = wmMode,
             hasWatermark = hasImageWatermark,
             watermarkPreview = watermarkPreview,
-            watermarkPosition = watermarkPosition,
+            watermarkPosition = activeWatermarkPosition,
             watermarkX = watermarkX,
             watermarkY = watermarkY,
             textWatermark = savedTextWm,

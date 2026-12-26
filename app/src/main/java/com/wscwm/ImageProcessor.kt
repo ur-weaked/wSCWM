@@ -125,6 +125,34 @@ fun SharedPreferences.readWatermarkMode(hasImageFile: Boolean): String {
     }
 }
 
+data class WatermarkPlacement(
+    val position: String = "bottom-right",
+    val x: Int = 24,
+    val y: Int = 24
+)
+
+fun SharedPreferences.readWatermarkPlacement(mode: String): WatermarkPlacement {
+    val prefix = if (mode == "text") "wm_text" else "wm_image"
+    val legacyPos = getString("wm_position", "bottom-right") ?: "bottom-right"
+    val legacyX = getInt("wm_x", 24).coerceAtLeast(0)
+    val legacyY = getInt("wm_y", 24).coerceAtLeast(0)
+    return WatermarkPlacement(
+        position = getString("${prefix}_position", legacyPos) ?: legacyPos,
+        x = getInt("${prefix}_x", legacyX).coerceAtLeast(0),
+        y = getInt("${prefix}_y", legacyY).coerceAtLeast(0)
+    )
+}
+
+fun SharedPreferences.Editor.putWatermarkPlacement(
+    mode: String,
+    placement: WatermarkPlacement
+): SharedPreferences.Editor {
+    val prefix = if (mode == "text") "wm_text" else "wm_image"
+    return putString("${prefix}_position", placement.position)
+        .putInt("${prefix}_x", placement.x.coerceAtLeast(0))
+        .putInt("${prefix}_y", placement.y.coerceAtLeast(0))
+}
+
 fun SharedPreferences.readWatermarkMargin(): Int {
     if (contains("wm_margin")) {
         return getInt("wm_margin", 24).coerceAtLeast(0)
