@@ -227,8 +227,8 @@ fun ScreenshotCropperScreen(
     }
     var wmMode by remember { mutableStateOf(savedWmMode) }
     var savedTextWm by remember { mutableStateOf(prefs.readTextWatermark()) }
-    var savedImagePlacement by remember { mutableStateOf(prefs.readWatermarkPlacement("image")) }
-    var savedTextPlacement by remember { mutableStateOf(prefs.readWatermarkPlacement("text")) }
+    var savedImagePlacement by remember { mutableStateOf(prefs.readWatermarkPositionConfig("image")) }
+    var savedTextPlacement by remember { mutableStateOf(prefs.readWatermarkPositionConfig("text")) }
     var imagePosition by remember { mutableStateOf(savedImagePlacement.position) }
     var imageXInput by remember { mutableStateOf(savedImagePlacement.x.toString()) }
     var imageYInput by remember { mutableStateOf(savedImagePlacement.y.toString()) }
@@ -1206,8 +1206,8 @@ fun ScreenshotCropperScreen(
                                     } else {
                                         savedTextPlacement.y
                                     }
-                                    val nextImagePlacement = WatermarkPlacement(imagePosition, nextImageX, nextImageY)
-                                    val nextTextPlacement = WatermarkPlacement(textPosition, nextTextX, nextTextY)
+                                    val nextImagePlacement = WatermarkPositionConfig(imagePosition, nextImageX, nextImageY)
+                                    val nextTextPlacement = WatermarkPositionConfig(textPosition, nextTextX, nextTextY)
                                     savedWmMode = wmMode
                                     savedImagePlacement = nextImagePlacement
                                     savedTextPlacement = nextTextPlacement
@@ -1219,8 +1219,8 @@ fun ScreenshotCropperScreen(
                                     savedTimestampPosition = timestampPosition
                                     prefs.edit()
                                         .putString("wm_mode", wmMode)
-                                        .putWatermarkPlacement("image", nextImagePlacement)
-                                        .putWatermarkPlacement("text", nextTextPlacement)
+                                        .putWatermarkPositionConfig("image", nextImagePlacement)
+                                        .putWatermarkPositionConfig("text", nextTextPlacement)
                                         .putBoolean("add_timestamp", addTimestamp)
                                         .putString("timestamp_position", timestampPosition)
                                         .apply()
@@ -1828,8 +1828,8 @@ fun ScreenshotCropperScreen(
             prefs.writeTrim("p", nextPortrait)
             prefs.writeTrim("l", nextLandscape)
 
-            val nextImagePlacement = WatermarkPlacement(imagePosition, nextImageX, nextImageY)
-            val nextTextPlacement = WatermarkPlacement(textPosition, nextTextX, nextTextY)
+            val nextImagePlacement = WatermarkPositionConfig(imagePosition, nextImageX, nextImageY)
+            val nextTextPlacement = WatermarkPositionConfig(textPosition, nextTextX, nextTextY)
             savedWmMode = wmMode
             savedImagePlacement = nextImagePlacement
             savedTextPlacement = nextTextPlacement
@@ -1841,8 +1841,8 @@ fun ScreenshotCropperScreen(
             savedTimestampPosition = timestampPosition
             prefs.edit()
                 .putString("wm_mode", wmMode)
-                .putWatermarkPlacement("image", nextImagePlacement)
-                .putWatermarkPlacement("text", nextTextPlacement)
+                .putWatermarkPositionConfig("image", nextImagePlacement)
+                .putWatermarkPositionConfig("text", nextTextPlacement)
                 .putBoolean("add_timestamp", addTimestamp)
                 .putString("timestamp_position", timestampPosition)
                 .apply()

@@ -125,32 +125,32 @@ fun SharedPreferences.readWatermarkMode(hasImageFile: Boolean): String {
     }
 }
 
-data class WatermarkPlacement(
+data class WatermarkPositionConfig(
     val position: String = "bottom-right",
     val x: Int = 24,
     val y: Int = 24
 )
 
-fun SharedPreferences.readWatermarkPlacement(mode: String): WatermarkPlacement {
+fun SharedPreferences.readWatermarkPositionConfig(mode: String): WatermarkPositionConfig {
     val prefix = if (mode == "text") "wm_text" else "wm_image"
     val legacyPos = getString("wm_position", "bottom-right") ?: "bottom-right"
     val legacyX = getInt("wm_x", 24).coerceAtLeast(0)
     val legacyY = getInt("wm_y", 24).coerceAtLeast(0)
-    return WatermarkPlacement(
+    return WatermarkPositionConfig(
         position = getString("${prefix}_position", legacyPos) ?: legacyPos,
         x = getInt("${prefix}_x", legacyX).coerceAtLeast(0),
         y = getInt("${prefix}_y", legacyY).coerceAtLeast(0)
     )
 }
 
-fun SharedPreferences.Editor.putWatermarkPlacement(
+fun SharedPreferences.Editor.putWatermarkPositionConfig(
     mode: String,
-    placement: WatermarkPlacement
+    config: WatermarkPositionConfig
 ): SharedPreferences.Editor {
     val prefix = if (mode == "text") "wm_text" else "wm_image"
-    return putString("${prefix}_position", placement.position)
-        .putInt("${prefix}_x", placement.x.coerceAtLeast(0))
-        .putInt("${prefix}_y", placement.y.coerceAtLeast(0))
+    return putString("${prefix}_position", config.position)
+        .putInt("${prefix}_x", config.x.coerceAtLeast(0))
+        .putInt("${prefix}_y", config.y.coerceAtLeast(0))
 }
 
 fun SharedPreferences.readWatermarkMargin(): Int {
