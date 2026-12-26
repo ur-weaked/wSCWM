@@ -655,7 +655,12 @@ class ScreenshotWatcherService : Service() {
             openPendingIntent
         }
         val statusText = if (watching) "Ready for the next screenshot." else "Auto-Edit paused."
-        val expandedText = "${statusText}\nWatermark: ${wmDetailLabel}"
+        val showWmDetailLine = !enabledActions.contains(ImageProcessor.NOTIF_ACTION_WATERMARK) || !hasAnyWm
+        val expandedText = if (showWmDetailLine) {
+            "${statusText}\nWatermark: ${wmDetailLabel}"
+        } else {
+            statusText
+        }
         val builder = NotificationCompat.Builder(this, "watcher_channel")
             .setContentTitle("Screenshot CWM")
             .setContentText(statusText)

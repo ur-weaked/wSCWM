@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.2
+**Improved**
+- **Cleaner Quick Watermark Popup:** Balanced the **Timestamp** label and switch size, removed the background pill behind **Close**, and updated the **Text** watermark preview to a larger size over a split light/dark background.
+- **Side-by-Side Watermark Preview:** Placed **Change PNG / Edit Text** and **Clear** actions flush right beside a fixed preview slot, showing only the image filename wrapped cleanly or a split light/dark preview for **Text** watermarks with details below.
+- **Clearer Selection Chips & Notification:** Added checkmarks to active selection chips (while keeping **Portrait / Landscape** clean as tabs), and hid the redundant watermark status line in the notification when **WM Toggle** is already shown.
+
 ## 4.3.1
 **Fixed**
 - **Notification Watermark Toggle:** Fixed **WM Toggle** not appearing when selected alone or getting stuck on **WM Popup** when upgrading from an earlier build.

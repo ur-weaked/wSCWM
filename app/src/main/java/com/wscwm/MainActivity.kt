@@ -28,6 +28,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,13 +48,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -621,11 +630,13 @@ fun ScreenshotCropperScreen(
                     OrientationChip(
                         label = "Portrait",
                         selected = !isEditingLandscape,
+                        showCheckmark = false,
                         onClick = { editingOrientation = "portrait" }
                     )
                     OrientationChip(
                         label = "Landscape",
                         selected = isEditingLandscape,
+                        showCheckmark = false,
                         onClick = { editingOrientation = "landscape" }
                     )
                 }
@@ -770,69 +781,194 @@ fun ScreenshotCropperScreen(
                         }
                     }
                     "image" -> {
-                        if (hasImageWatermark) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                if (watermarkPreview != null) {
-                                    Image(
-                                        bitmap = watermarkPreview!!,
-                                        contentDescription = "Saved watermark preview",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            .padding(4.dp)
+                                if (hasImageWatermark) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (watermarkPreview != null) {
+                                            Image(
+                                                bitmap = watermarkPreview!!,
+                                                contentDescription = "Saved watermark preview",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                    .padding(4.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = extractBaseFileName(watermarkName),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "No PNG selected yet.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(
-                                    text = "Image: ${watermarkName ?: "watermark.png"}",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
                             }
-                        } else {
-                            Text(
-                                text = "No PNG selected yet — choose an image below.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) }) {
-                                Text(if (hasImageWatermark) "Change PNG" else "Select PNG Image")
-                            }
-                            if (hasImageWatermark) {
-                                OutlinedButton(onClick = { showClearWatermarkDialog = true }) {
-                                    Text("Clear")
+                            Column(
+                                modifier = Modifier.width(96.dp),
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text(
+                                        text = if (hasImageWatermark) "Change PNG" else "Select PNG",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                                if (hasImageWatermark) {
+                                    TextButton(
+                                        onClick = { showClearWatermarkDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Clear",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                     else -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (savedTextWm.hasText) {
+                                    val colorInt = remember(savedTextWm.colorHex) {
+                                        ImageProcessor.parseTextColorInt(savedTextWm.colorHex)
+                                    }
+                                    val isDarkText = remember(colorInt) {
+                                        ImageProcessor.isDarkColorInt(colorInt)
+                                    }
+                                    val previewShadow = if (savedTextWm.shadow) {
+                                        Shadow(
+                                            color = if (isDarkText) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.8f),
+                                            offset = Offset(1f, 1.5f),
+                                            blurRadius = 3f
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .background(Color.White)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .background(Color.Black)
+                                        )
+                                    }
+                                    Text(
+                                        text = ImageProcessor.sanitizeWatermarkText(savedTextWm.text).trim(),
+                                        style = TextStyle(
+                                            color = Color(colorInt).copy(alpha = savedTextWm.opacity.coerceIn(0.35f, 1f)),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            shadow = previewShadow
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "No text watermark set yet.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.width(96.dp),
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { showTextWatermarkDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text(
+                                        text = if (savedTextWm.hasText) "Edit Text" else "Create Text",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                                if (savedTextWm.hasText) {
+                                    TextButton(
+                                        onClick = { showClearWatermarkDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    ) {
+                                        Text(
+                                            text = "Clear",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (savedTextWm.hasText) {
                             Text(
-                                text = "Text: \"${savedTextWm.text.trim()}\" · ${if (savedTextWm.layout == "repeating") "Repeating (${savedTextWm.rotationDeg}°)" else "Single (${savedTextWm.sizeDp} dp)"} · ${(savedTextWm.opacity * 100f).toInt()}%",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        } else {
-                            Text(
-                                text = "No watermark text set yet.",
+                                text = "${if (savedTextWm.layout == "repeating") "Repeating (${savedTextWm.rotationDeg}°)" else "Single (${savedTextWm.sizeDp} dp)"} · ${(savedTextWm.opacity * 100f).toInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { showTextWatermarkDialog = true }) {
-                                Text(if (savedTextWm.hasText) "Edit Text" else "Create Text")
-                            }
-                            if (savedTextWm.hasText) {
-                                OutlinedButton(onClick = { showClearWatermarkDialog = true }) {
-                                    Text("Clear")
-                                }
-                            }
                         }
                     }
                 }
@@ -1816,6 +1952,7 @@ private fun OrientationChip(
     label: String,
     selected: Boolean,
     enabled: Boolean = true,
+    showCheckmark: Boolean = true,
     onClick: () -> Unit
 ) {
     val colors = FilterChipDefaults.filterChipColors(
@@ -1823,6 +1960,7 @@ private fun OrientationChip(
         labelColor = MaterialTheme.colorScheme.onSurface,
         selectedContainerColor = AppGreen.copy(alpha = 0.72f),
         selectedLabelColor = Color.White,
+        selectedLeadingIconColor = Color.White,
         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         disabledLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     )
@@ -1831,6 +1969,29 @@ private fun OrientationChip(
         enabled = enabled,
         onClick = onClick,
         label = { Text(label) },
+        leadingIcon = if (selected && showCheckmark) {
+            {
+                Canvas(modifier = Modifier.size(18.dp)) {
+                    val path = Path().apply {
+                        moveTo(size.width * 0.18f, size.height * 0.52f)
+                        lineTo(size.width * 0.42f, size.height * 0.76f)
+                        lineTo(size.width * 0.84f, size.height * 0.28f)
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color.White,
+                        style = Stroke(
+                            width = 1.9.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        modifier = Modifier.height(32.dp),
         shape = RoundedCornerShape(14.dp),
         colors = colors,
         border = BorderStroke(
@@ -1843,6 +2004,13 @@ private fun OrientationChip(
         )
     )
 }
+
+private fun extractBaseFileName(raw: String?): String =
+    (raw ?: "watermark.png")
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .substringAfterLast(':')
+        .ifBlank { "watermark.png" }
 
 private fun formatFolderLabel(uriStr: String): String {
     return Uri.decode(uriStr).substringAfterLast(':').ifBlank { uriStr.takeLast(28) }
