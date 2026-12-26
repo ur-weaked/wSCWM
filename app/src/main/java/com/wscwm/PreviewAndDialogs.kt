@@ -232,7 +232,7 @@ internal fun PreviewCanvasBox(
                         customX = watermarkX,
                         customY = watermarkY,
                         margin = watermarkMargin,
-                        addTimestamp = addTimestamp,
+                        addTimestamp = textWatermark.appendTimestamp,
                         scaleFactor = tsScale
                     )
                 }
@@ -638,7 +638,6 @@ internal fun ClearWatermarkDialog(
 internal fun TextWatermarkDialog(
     initialConfig: TextWatermarkConfig,
     hasSavedText: Boolean,
-    addTimestamp: Boolean,
     onSave: (TextWatermarkConfig) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit
@@ -652,6 +651,7 @@ internal fun TextWatermarkDialog(
     var layout by remember(initialConfig) { mutableStateOf(initialConfig.layout) }
     var rotationDeg by remember(initialConfig) { mutableStateOf(initialConfig.rotationDeg) }
     var spacingDp by remember(initialConfig) { mutableStateOf(initialConfig.spacingDp) }
+    var appendTimestamp by remember(initialConfig) { mutableStateOf(initialConfig.appendTimestamp) }
 
     val density = LocalDensity.current.density
     val stripConfig = TextWatermarkConfig(
@@ -663,7 +663,8 @@ internal fun TextWatermarkDialog(
         opacity = opacity,
         layout = layout,
         rotationDeg = rotationDeg,
-        spacingDp = spacingDp
+        spacingDp = spacingDp,
+        appendTimestamp = appendTimestamp
     )
 
     GlassDialog(onDismiss = onDismiss) {
@@ -707,7 +708,7 @@ internal fun TextWatermarkDialog(
                             config = stripConfig,
                             position = "center",
                             margin = 8,
-                            addTimestamp = addTimestamp,
+                            addTimestamp = appendTimestamp,
                             scaleFactor = if (layout == "repeating") 0.55f else 0.92f
                         )
                     }
@@ -749,7 +750,7 @@ internal fun TextWatermarkDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(if (addTimestamp) "Timestamp appended automatically" else "Single line")
+                        Text(if (appendTimestamp) "Timestamp appended automatically" else "Single line")
                         Text("${text.length}/${ImageProcessor.TEXT_WATERMARK_MAX_LENGTH}")
                     }
                 },
@@ -814,6 +815,12 @@ internal fun TextWatermarkDialog(
                 title = "Outline",
                 checked = outline,
                 onCheckedChange = { outline = it }
+            )
+            CircularToggleRow(
+                title = "Append timestamp",
+                subtitle = "Adds • ddMMMyy HH:mm onto watermark text",
+                checked = appendTimestamp,
+                onCheckedChange = { appendTimestamp = it }
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -939,7 +946,8 @@ internal fun TextWatermarkDialog(
                                 opacity = opacity,
                                 layout = layout,
                                 rotationDeg = rotationDeg,
-                                spacingDp = spacingDp
+                                spacingDp = spacingDp,
+                                appendTimestamp = appendTimestamp
                             )
                         )
                     },
