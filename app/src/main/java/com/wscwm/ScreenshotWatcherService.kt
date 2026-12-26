@@ -223,7 +223,7 @@ class ScreenshotWatcherService : Service() {
 
         val watermarkFile = File(filesDir, "watermark.png").takeIf { it.exists() }
         val wmMode = prefs.readWatermarkMode(hasImageFile = watermarkFile != null)
-        val wmPlacement = prefs.readWatermarkPlacement(wmMode)
+        val wmPlacement = prefs.readWatermarkPositionConfig(wmMode)
         val wmPosition = wmPlacement.position
         val wmX = wmPlacement.x
         val wmY = wmPlacement.y
