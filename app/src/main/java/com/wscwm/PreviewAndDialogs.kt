@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
@@ -407,7 +409,7 @@ internal fun InfoDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Open-source, 100% offline and no unnecessary permissions. Automatically detects and trims fullscreen & long screenshots, applies an optional Image or Text watermark or timestamp, and copies the image to your clipboard.",
+                    text = "Open-source, 100% offline, and no unnecessary permissions. Everything stays on your phone. Automatically crops, adds a watermark or timestamp, and copies your screenshots to the clipboard.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
@@ -425,12 +427,15 @@ internal fun InfoDialog(
                         label = "GitHub",
                         isGitHub = true,
                         onClick = {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://github.com/ur-weaked/wSCWM/releases")
+                            try {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/ur-weaked/wSCWM/releases")
+                                    )
                                 )
-                            )
+                            } catch (_: Exception) {
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -438,12 +443,15 @@ internal fun InfoDialog(
                         label = "Obtainium",
                         isGitHub = false,
                         onClick = {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.wscwm%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fur-weaked%252FwSCWM%2522%252C%2522author%2522%253A%2522ur-weaked%2522%252C%2522name%2522%253A%2522Screenshot%2520CWM%2522%257D")
+                            try {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.wscwm%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fur-weaked%252FwSCWM%2522%252C%2522author%2522%253A%2522ur-weaked%2522%252C%2522name%2522%253A%2522Screenshot%2520CWM%2522%257D")
+                                    )
                                 )
-                            )
+                            } catch (_: Exception) {
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -458,19 +466,19 @@ internal fun InfoDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("1. Allow permissions", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Grant Notifications and Storage permissions so the app can run and save screenshots.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Grant Notifications and Storage permissions so the app can detect new screenshots and save your edits.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("2. Select screenshot & folder", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Pick a fullscreen screenshot for the top preview and connect your Screenshots folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Open Screenshot Folder, pick a fullscreen screenshot for the live preview, and connect your Screenshots folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("3. Set crop settings", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("Set how much you want to trim from each side for Portrait and Landscape, then tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Open Crop Trim, enter how much to trim from each side for Portrait and Landscape, then tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("4. Add a watermark", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Text("You may choose an Image (.PNG) or Text watermark, optionally enable Add Timestamp, and tap Save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("4. Add a watermark or timestamp", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Open Watermark to pick an Image, create a Text watermark, or turn on Timestamp, then tap Save. (Optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("Tap Start Auto-Edit at the bottom when you're ready.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 Text("Tip: Set App Battery Usage to Unrestricted in Android Settings so Auto-Edit stays active.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -511,6 +519,18 @@ private fun StoreBadgeButton(
             "M12,1.27C5.86,1.27,0.89,6.24,0.89,12.38C0.89,17.29,4.08,21.46,8.5,22.93C9.05,23.03,9.25,22.69,9.25,22.4C9.25,22.14,9.24,21.26,9.24,20.32C6.44,20.84,5.72,19.64,5.49,19.01C5.37,18.69,4.82,17.7,4.35,17.44C3.96,17.23,3.4,16.71,4.34,16.7C5.22,16.68,5.85,17.51,6.06,17.85C7.07,19.55,8.68,19.07,9.32,18.78C9.42,18.05,9.71,17.56,10.03,17.28C7.55,17,4.96,16.04,4.96,11.78C4.96,10.57,5.39,9.57,6.1,8.79C5.99,8.51,5.6,7.37,6.21,5.83C6.21,5.83,7.14,5.53,9.26,6.97C10.15,6.72,11.09,6.6,12.03,6.6C12.97,6.6,13.91,6.72,14.8,6.97C16.92,5.52,17.85,5.83,17.85,5.83C18.46,7.37,18.07,8.51,17.96,8.79C18.67,9.57,19.1,10.56,19.1,11.78C19.1,16.05,16.5,17,14.02,17.28C14.43,17.63,14.78,18.3,14.78,19.35C14.78,20.85,14.77,22.05,14.77,22.4C14.77,22.69,14.97,23.04,15.53,22.93C19.93,21.46,23.11,17.28,23.11,12.38C23.11,6.24,18.14,1.27,12,1.27Z"
         ).toPath()
     }
+    val obtainiumPath = remember {
+        PathParser().parsePathString(
+            "M380.1 542.6c-6.5-3.4-44.3-24.4-221.4-122.7-49.3-27.4-96.8-53.7-105.5-58.5-19.8-10.9-22.8-13.6-22.8-20.1 0-3.4 7.9-25.4 26.4-73.5 14.5-37.7 27.4-70.8 28.5-73.5 2.7-6.1 7-11.3 11.2-13.5 3.9-2 102.4-38 107.5-39.2 5.4-1.3 10.1 1.2 12.9 7.1 1.3 2.8 6.8 17.2 12.2 32.1s13.4 36.8 17.9 48.8c10.1 27.5 10.5 31.4 3.5 35.5-1.9 1.1-14.1 5.9-27.1 10.6s-25.4 9.6-27.6 10.9c-5 2.9-5.7 7.4-1.8 11 1.6 1.4 26.6 15.7 55.6 31.7 81.2 44.8 76.7 42.7 82.1 36.9 2.7-2.9 51.1-126.2 53.9-137.2 1.2-4.7 1.1-5.3-1.5-7.4-3.5-2.8-3-2.9-34.8 8.3-31.6 11.2-34.6 11.4-38.8 3.1-2.2-4.4-36.2-97.8-38.3-105.3-1.4-4.9.3-9.5 4.4-12.2 1.7-1.1 26.5-10.6 55-21.1 42.4-15.6 53.1-19.1 58.7-19.2 7.1-.1 8 .4 138.4 72.5 9 5 13.9 10.3 13.9 15.1 0 1.9-32.3 87.7-71.8 190.5-55.7 145.1-72.5 187.6-75 189.8-4.3 3.9-7.7 3.7-15.7-.5z"
+        ).toPath()
+    }
+    val obtainiumBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF9B58DC), Color(0xFF321C92)),
+            start = Offset(170.1f, 118.5f),
+            end = Offset(470.0f, 464.2f)
+        )
+    }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -535,37 +555,21 @@ private fun StoreBadgeButton(
                         drawPath(path = githubPath, color = Color.White)
                     }
                 } else {
-                    drawCircle(color = Color(0xFF6741D9))
-                    val stroke = 2.dp.toPx()
-                    val cx = size.width / 2f
-                    drawLine(
-                        color = Color.White,
-                        start = Offset(cx, size.height * 0.27f),
-                        end = Offset(cx, size.height * 0.58f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color.White,
-                        start = Offset(cx - size.width * 0.14f, size.height * 0.45f),
-                        end = Offset(cx, size.height * 0.59f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color.White,
-                        start = Offset(cx + size.width * 0.14f, size.height * 0.45f),
-                        end = Offset(cx, size.height * 0.59f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color.White,
-                        start = Offset(size.width * 0.33f, size.height * 0.72f),
-                        end = Offset(size.width * 0.67f, size.height * 0.72f),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round
-                    )
+                    val s = min(size.width / 512.59f, size.height / 471.09f)
+                    val offsetX = (size.width - 512.59f * s) / 2f
+                    val offsetY = (size.height - 471.09f * s) / 2f
+                    translate(left = offsetX, top = offsetY) {
+                        scale(scaleX = s, scaleY = s, pivot = Offset.Zero) {
+                            translate(left = -30.204f, top = -75.0f) {
+                                drawPath(path = obtainiumPath, brush = obtainiumBrush)
+                                drawPath(
+                                    path = obtainiumPath,
+                                    color = Color(0xFFD8B8FF).copy(alpha = 0.30f),
+                                    style = Stroke(width = 8f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Column {

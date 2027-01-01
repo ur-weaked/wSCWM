@@ -19,14 +19,19 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -72,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -133,7 +139,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val colorScheme = if (isSystemInDarkTheme()) AppDarkColorScheme else AppLightColorScheme
 
-            MaterialTheme(colorScheme = colorScheme) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = AppTypography,
+                shapes = AppShapes
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -175,6 +185,18 @@ fun ScreenshotCropperScreen(
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     val (detectedScreenW, detectedScreenH) = remember { ImageProcessor.getDeviceScreenSize(context) }
     val appVersionName = remember { getAppVersionName(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+
+    fun showFeedback(message: String, longDuration: Boolean = false) {
+        snackbarScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = if (longDuration) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+        }
+    }
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var infoSection by remember { mutableStateOf("info") }
@@ -336,9 +358,9 @@ fun ScreenshotCropperScreen(
                 context.contentResolver.takePersistableUriPermission(it, flags)
                 folderUriStr = it.toString()
                 prefs.edit().putString("tree_uri", it.toString()).apply()
-                Toast.makeText(context, "Screenshot folder saved", Toast.LENGTH_SHORT).show()
+                showFeedback("Screenshot folder saved")
             } catch (_: SecurityException) {
-                Toast.makeText(context, "Failed to persist folder permissions", Toast.LENGTH_SHORT).show()
+                showFeedback("Failed to persist folder permissions")
             }
         }
     }
@@ -351,20 +373,20 @@ fun ScreenshotCropperScreen(
             try {
                 val bmp = importPickedImage(context, it, previewFile)
                 if (bmp == null) {
-                    Toast.makeText(context, "Selected file is not a valid image", Toast.LENGTH_SHORT).show()
+                    showFeedback("Selected file is not a valid image")
                     return@let
                 }
                 previewBitmap = bmp
                 previewSize = bmp.width to bmp.height
                 editingOrientation = if (bmp.width > bmp.height) "landscape" else "portrait"
                 if (folderUriStr == null) {
-                    Toast.makeText(context, "Preview loaded; now tap Use this folder", Toast.LENGTH_SHORT).show()
+                    showFeedback("Preview loaded; now tap Use this folder")
                     folderPicker.launch(deriveFolderInitialUri(context, it))
                 } else {
-                    Toast.makeText(context, "Preview screenshot updated", Toast.LENGTH_SHORT).show()
+                    showFeedback("Preview screenshot updated")
                 }
             } catch (_: Exception) {
-                Toast.makeText(context, "Failed to load screenshot preview", Toast.LENGTH_SHORT).show()
+                showFeedback("Failed to load screenshot preview")
             }
         }
     }
@@ -377,7 +399,7 @@ fun ScreenshotCropperScreen(
             try {
                 val bmp = importPickedImage(context, it, watermarkFile)
                 if (bmp == null) {
-                    Toast.makeText(context, "Selected file is not a valid image", Toast.LENGTH_SHORT).show()
+                    showFeedback("Selected file is not a valid image")
                     return@let
                 }
                 val resolvedName = resolveDisplayName(context, it) ?: "watermark.png"
@@ -390,9 +412,9 @@ fun ScreenshotCropperScreen(
                 wmMode = "image"
                 savedWmMode = "image"
                 watermarkPreview = bmp
-                Toast.makeText(context, "Watermark saved: ${resolvedName}", Toast.LENGTH_SHORT).show()
+                showFeedback("Watermark saved: ${resolvedName}")
             } catch (_: Exception) {
-                Toast.makeText(context, "Failed to load watermark", Toast.LENGTH_SHORT).show()
+                showFeedback("Failed to load watermark")
             }
         }
     }
@@ -402,7 +424,7 @@ fun ScreenshotCropperScreen(
     ) { results ->
         hasPermissions = results.values.all { it }
         if (!hasPermissions) {
-            Toast.makeText(context, "Permissions are required for auto-detection", Toast.LENGTH_LONG).show()
+            showFeedback("Permissions are required for auto-detection", longDuration = true)
         }
     }
 
@@ -452,7 +474,7 @@ fun ScreenshotCropperScreen(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val unsavedNoteColor = if (isSystemInDarkTheme()) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val unsavedNoteColor = appUnsavedColor()
 
     val activeUnsavedTrim = if (isEditingLandscape) {
         landscapeInputs.toTrimInsets() != savedLandscape
@@ -663,56 +685,75 @@ fun ScreenshotCropperScreen(
                     )
                 }
 
-                if (activeUnsavedTrim) {
-                    val activeSavedTrim = if (isEditingLandscape) savedLandscape else savedPortrait
-                    Text(
-                        text = "Saved: ${activeSavedTrim.top} / ${activeSavedTrim.left} / ${activeSavedTrim.right} / ${activeSavedTrim.bottom}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                AnimatedContent(
+                    targetState = isEditingLandscape,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "trimOrientation"
+                ) { landscapeMode ->
+                    val modeInputs = if (landscapeMode) landscapeInputs else portraitInputs
+                    val updateModeInputs: (TrimFieldInputs) -> Unit = { updated ->
+                        if (landscapeMode) landscapeInputs = updated else portraitInputs = updated
+                    }
+                    val modeUnsaved = if (landscapeMode) {
+                        landscapeInputs.toTrimInsets() != savedLandscape
+                    } else {
+                        portraitInputs.toTrimInsets() != savedPortrait
+                    }
+                    val modeSavedTrim = if (landscapeMode) savedLandscape else savedPortrait
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (modeUnsaved) {
+                            Text(
+                                text = "Saved: ${modeSavedTrim.top} / ${modeSavedTrim.left} / ${modeSavedTrim.right} / ${modeSavedTrim.bottom}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontStyle = FontStyle.Italic,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                if (isEditingLandscape) {
-                    Text(
-                        text = "Left = camera side. Left and Right swap automatically based on landscape orientation.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                        if (landscapeMode) {
+                            Text(
+                                text = "Left = camera side. Left and Right swap automatically based on landscape orientation.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberTextField(
-                        value = activeInputs.top,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(top = sanitizeTrimInput(it))) },
-                        label = "Top (px)",
-                        placeholder = "0",
-                        modifier = Modifier.weight(1f)
-                    )
-                    NumberTextField(
-                        value = activeInputs.bottom,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(bottom = sanitizeTrimInput(it))) },
-                        label = "Bottom (px)",
-                        placeholder = "0",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberTextField(
+                                value = modeInputs.top,
+                                onValueChange = { updateModeInputs(modeInputs.copy(top = sanitizeTrimInput(it))) },
+                                label = "Top (px)",
+                                placeholder = "0",
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumberTextField(
+                                value = modeInputs.bottom,
+                                onValueChange = { updateModeInputs(modeInputs.copy(bottom = sanitizeTrimInput(it))) },
+                                label = "Bottom (px)",
+                                placeholder = "0",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberTextField(
-                        value = activeInputs.left,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(left = sanitizeTrimInput(it))) },
-                        label = "Left (px)",
-                        placeholder = "0",
-                        modifier = Modifier.weight(1f)
-                    )
-                    NumberTextField(
-                        value = activeInputs.right,
-                        onValueChange = { updateActiveInputs(activeInputs.copy(right = sanitizeTrimInput(it))) },
-                        label = "Right (px)",
-                        placeholder = "0",
-                        modifier = Modifier.weight(1f)
-                    )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberTextField(
+                                value = modeInputs.left,
+                                onValueChange = { updateModeInputs(modeInputs.copy(left = sanitizeTrimInput(it))) },
+                                label = "Left (px)",
+                                placeholder = "0",
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumberTextField(
+                                value = modeInputs.right,
+                                onValueChange = { updateModeInputs(modeInputs.copy(right = sanitizeTrimInput(it))) },
+                                label = "Right (px)",
+                                placeholder = "0",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
 
                 AnimatedVisibility(visible = hasUnsavedTrim) {
@@ -752,13 +793,13 @@ fun ScreenshotCropperScreen(
                                         val nextPortrait = portraitInputs.toTrimInsets()
                                         val nextLandscape = landscapeInputs.toTrimInsets()
                                         if (nextPortrait == null || nextLandscape == null) {
-                                            Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
+                                            showFeedback("Enter valid trim values (>= 0)")
                                         } else {
                                             savedPortrait = nextPortrait
                                             savedLandscape = nextLandscape
                                             prefs.writeTrim("p", nextPortrait)
                                             prefs.writeTrim("l", nextLandscape)
-                                            Toast.makeText(context, "Trim settings saved", Toast.LENGTH_SHORT).show()
+                                            showFeedback("Trim settings saved")
                                         }
                                     }
                                 ) {
@@ -825,44 +866,54 @@ fun ScreenshotCropperScreen(
                 }
 
                 val wmTypeRowWidthDp = with(LocalDensity.current) { wmTypeRowWidthPx.toDp() }
-                when (wmMode) {
-                    "none" -> {
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
-                            val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
-                                wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
-                            } else {
-                                maxPreviewWidth
+                AnimatedContent(
+                    targetState = wmMode,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "wmModeContent"
+                ) { activeModeTab ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        when (activeModeTab) {
+                            "none" -> {
+                                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                    val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
+                                    val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
+                                        wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
+                                    } else {
+                                        maxPreviewWidth
+                                    }
+                                    Text(
+                                        text = "Choose an Image (.PNG) or Text watermark, add a Timestamp below, or keep None to crop only.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.width(previewWidth)
+                                    )
+                                }
                             }
-                            Text(
-                                text = "Choose an Image (.PNG) or Text watermark, add a Timestamp below, or keep None to crop only.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(previewWidth)
-                            )
-                        }
-                    }
-                    "image" -> {
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
-                            val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
-                                wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
-                            } else {
-                                maxPreviewWidth
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(previewWidth)
-                                        .height(44.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                            "image" -> {
+                                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                    val maxPreviewWidth = (maxWidth - 104.dp).coerceAtLeast(120.dp)
+                                    val previewWidth = if (wmTypeRowWidthDp > 0.dp) {
+                                        wmTypeRowWidthDp.coerceAtMost(maxPreviewWidth)
+                                    } else {
+                                        maxPreviewWidth
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(previewWidth)
+                                                .height(44.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { watermarkPicker.launch(createImagePickerIntent("Select PNG Watermark")) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                     if (hasImageWatermark && watermarkPreview != null) {
                                         val bmp = watermarkPreview!!
                                         val slotHeight = 44.dp
@@ -996,7 +1047,8 @@ fun ScreenshotCropperScreen(
                                     modifier = Modifier
                                         .width(previewWidth)
                                         .height(44.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { showTextWatermarkDialog = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (savedTextWm.hasText) {
@@ -1106,6 +1158,8 @@ fun ScreenshotCropperScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
                     }
                 }
 
@@ -1273,13 +1327,13 @@ fun ScreenshotCropperScreen(
                                     colors = saveButtonColors(hasUnsavedWatermark && !missingWmAsset),
                                     onClick = {
                                         if (missingWmAsset) {
-                                            Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
+                                            showFeedback(missingWmAssetMessage)
                                             return@Button
                                         }
                                         val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
                                         val nextImageX = if (needImageCustom) {
                                             imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                                Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                showFeedback("Enter valid Image X and Y (>= 0)")
                                                 return@Button
                                             }
                                         } else {
@@ -1287,7 +1341,7 @@ fun ScreenshotCropperScreen(
                                         }
                                         val nextImageY = if (needImageCustom) {
                                             imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                                Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                showFeedback("Enter valid Image X and Y (>= 0)")
                                                 return@Button
                                             }
                                         } else {
@@ -1296,7 +1350,7 @@ fun ScreenshotCropperScreen(
                                         val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
                                         val nextTextX = if (needTextCustom) {
                                             textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                                Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                showFeedback("Enter valid Text X and Y (>= 0)")
                                                 return@Button
                                             }
                                         } else {
@@ -1304,7 +1358,7 @@ fun ScreenshotCropperScreen(
                                         }
                                         val nextTextY = if (needTextCustom) {
                                             textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                                                Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                                                showFeedback("Enter valid Text X and Y (>= 0)")
                                                 return@Button
                                             }
                                         } else {
@@ -1329,7 +1383,7 @@ fun ScreenshotCropperScreen(
                                             .putString("timestamp_position", timestampPosition)
                                             .apply()
                                         ImageProcessor.requestQuickTileUpdate(context)
-                                        Toast.makeText(context, "Watermark settings saved", Toast.LENGTH_SHORT).show()
+                                        showFeedback("Watermark settings saved")
                                     }
                                 ) {
                                     Text("Save")
@@ -1407,7 +1461,7 @@ fun ScreenshotCropperScreen(
                                 wmMarginInput = "24"
                                 savedWmMargin = 24
                                 prefs.edit().putInt("wm_margin", 24).apply()
-                                Toast.makeText(context, "Reset to default margin (24 px)", Toast.LENGTH_SHORT).show()
+                                showFeedback("Reset to default margin (24 px)")
                             }) {
                                 Text("Default (24 px)")
                             }
@@ -1451,12 +1505,12 @@ fun ScreenshotCropperScreen(
                                             onClick = {
                                                 val marginVal = wmMarginInput.toIntOrNull()?.takeIf { it >= 0 }
                                                 if (marginVal == null) {
-                                                    Toast.makeText(context, "Enter valid watermark margin (>= 0)", Toast.LENGTH_SHORT).show()
+                                                    showFeedback("Enter valid watermark margin (>= 0)")
                                                 } else {
                                                     savedWmMargin = marginVal
                                                     wmMarginInput = marginVal.toString()
                                                     prefs.edit().putInt("wm_margin", marginVal).apply()
-                                                    Toast.makeText(context, "Watermark margin saved", Toast.LENGTH_SHORT).show()
+                                                    showFeedback("Watermark margin saved")
                                                 }
                                             }
                                         ) {
@@ -1670,7 +1724,7 @@ fun ScreenshotCropperScreen(
                                             else -> null
                                         }
                                         if (msg != null) {
-                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            showFeedback(msg)
                                         }
                                     }
                                 },
@@ -1740,7 +1794,7 @@ fun ScreenshotCropperScreen(
                                     .putInt("ref_screen_w", detectedScreenW)
                                     .putInt("ref_screen_h", detectedScreenH)
                                     .apply()
-                                Toast.makeText(context, "Reset to detected size", Toast.LENGTH_SHORT).show()
+                                showFeedback("Reset to detected size")
                             }) {
                                 Text("Auto (${detectedScreenW}×${detectedScreenH})")
                             }
@@ -1798,7 +1852,7 @@ fun ScreenshotCropperScreen(
                                                 val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 }
                                                 val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 }
                                                 if (rwVal == null || rhVal == null) {
-                                                    Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                                                    showFeedback("Enter valid screen width and height (>= 1)")
                                                 } else {
                                                     savedRefW = rwVal
                                                     savedRefH = rhVal
@@ -1806,7 +1860,7 @@ fun ScreenshotCropperScreen(
                                                         .putInt("ref_screen_w", rwVal)
                                                         .putInt("ref_screen_h", rhVal)
                                                         .apply()
-                                                    Toast.makeText(context, "Screen size saved", Toast.LENGTH_SHORT).show()
+                                                    showFeedback("Screen size saved")
                                                 }
                                             }
                                         ) {
@@ -1878,22 +1932,18 @@ fun ScreenshotCropperScreen(
 
         fun startWatcherIfReady(setupReady: Boolean) {
             if (!monitorReady) {
-                Toast.makeText(
-                    context,
-                    "Grant permissions and select your Screenshots folder first",
-                    Toast.LENGTH_SHORT
-                ).show()
+                showFeedback("Grant permissions and select your Screenshots folder first")
             } else if (!setupReady) {
-                Toast.makeText(
-                    context,
-                    "Set at least one trim value, watermark, or timestamp first",
-                    Toast.LENGTH_SHORT
-                ).show()
+                showFeedback("Set at least one trim value, watermark, or timestamp first")
             } else {
                 val intent = Intent(context, ScreenshotWatcherService::class.java).apply {
                     action = ScreenshotWatcherService.ACTION_START_AUTO_EDIT
                 }
-                ContextCompat.startForegroundService(context, intent)
+                try {
+                    ContextCompat.startForegroundService(context, intent)
+                } catch (_: Exception) {
+                    showFeedback("Could not start Auto-Edit. Try again or check Battery settings.", longDuration = true)
+                }
             }
         }
 
@@ -1901,17 +1951,17 @@ fun ScreenshotCropperScreen(
             val nextPortrait = portraitInputs.toTrimInsets()
             val nextLandscape = landscapeInputs.toTrimInsets()
             if (nextPortrait == null || nextLandscape == null) {
-                Toast.makeText(context, "Enter valid trim values (>= 0)", Toast.LENGTH_SHORT).show()
+                showFeedback("Enter valid trim values (>= 0)")
                 return
             }
             if (missingWmAsset) {
-                Toast.makeText(context, missingWmAssetMessage, Toast.LENGTH_SHORT).show()
+                showFeedback(missingWmAssetMessage)
                 return
             }
             val needImageCustom = imagePosition == "custom" && (wmMode == "image" || hasUnsavedImagePos)
             val nextImageX = if (needImageCustom) {
                 imageXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    showFeedback("Enter valid Image X and Y (>= 0)")
                     return
                 }
             } else {
@@ -1919,7 +1969,7 @@ fun ScreenshotCropperScreen(
             }
             val nextImageY = if (needImageCustom) {
                 imageYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Image X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    showFeedback("Enter valid Image X and Y (>= 0)")
                     return
                 }
             } else {
@@ -1928,7 +1978,7 @@ fun ScreenshotCropperScreen(
             val needTextCustom = textPosition == "custom" && ((wmMode == "text" && savedTextWm.layout == "single") || hasUnsavedTextPos)
             val nextTextX = if (needTextCustom) {
                 textXInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    showFeedback("Enter valid Text X and Y (>= 0)")
                     return
                 }
             } else {
@@ -1936,22 +1986,22 @@ fun ScreenshotCropperScreen(
             }
             val nextTextY = if (needTextCustom) {
                 textYInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                    Toast.makeText(context, "Enter valid Text X and Y (>= 0)", Toast.LENGTH_SHORT).show()
+                    showFeedback("Enter valid Text X and Y (>= 0)")
                     return
                 }
             } else {
                 savedTextPlacement.y
             }
             val rwVal = refWInput.toIntOrNull()?.takeIf { it > 0 } ?: run {
-                Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                showFeedback("Enter valid screen width and height (>= 1)")
                 return
             }
             val rhVal = refHInput.toIntOrNull()?.takeIf { it > 0 } ?: run {
-                Toast.makeText(context, "Enter valid screen width and height (>= 1)", Toast.LENGTH_SHORT).show()
+                showFeedback("Enter valid screen width and height (>= 1)")
                 return
             }
             val marginVal = wmMarginInput.toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                Toast.makeText(context, "Enter valid watermark margin (>= 0)", Toast.LENGTH_SHORT).show()
+                showFeedback("Enter valid watermark margin (>= 0)")
                 return
             }
 
@@ -1997,6 +2047,51 @@ fun ScreenshotCropperScreen(
             startWatcherIfReady(nextSetupReady)
         }
 
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 74.dp)
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                actionColor = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        val pillBgColor by animateColorAsState(
+            targetValue = if (isServiceRunning) {
+                AppGreen.copy(alpha = 0.80f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+            },
+            animationSpec = tween(durationMillis = 220),
+            label = "pillBg"
+        )
+        val pillBorderColor by animateColorAsState(
+            targetValue = if (isServiceRunning) {
+                Color(0xFF64C78F).copy(alpha = 0.85f)
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            },
+            animationSpec = tween(durationMillis = 220),
+            label = "pillBorder"
+        )
+        val pillTextColor by animateColorAsState(
+            targetValue = if (isServiceRunning) {
+                Color.White
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            animationSpec = tween(durationMillis = 200),
+            label = "pillText"
+        )
+
         Surface(
             onClick = {
                 if (isServiceRunning) {
@@ -2008,19 +2103,8 @@ fun ScreenshotCropperScreen(
                 }
             },
             shape = RoundedCornerShape(25.dp),
-            color = if (isServiceRunning) {
-                AppGreen.copy(alpha = 0.72f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-            },
-            border = BorderStroke(
-                1.2.dp,
-                if (isServiceRunning) {
-                    Color(0xFF64C78F).copy(alpha = 0.85f)
-                } else {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
-                }
-            ),
+            color = pillBgColor,
+            border = BorderStroke(1.2.dp, pillBorderColor),
             shadowElevation = 0.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -2034,11 +2118,7 @@ fun ScreenshotCropperScreen(
                     text = if (isServiceRunning) "Auto-Edit Active" else "Start Auto-Edit",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isServiceRunning) {
-                        Color.White
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    color = pillTextColor
                 )
             }
         }
@@ -2106,7 +2186,7 @@ fun ScreenshotCropperScreen(
                 prefs.edit().putString("wm_mode", "none").apply()
                 showClearWatermarkDialog = false
                 ImageProcessor.requestQuickTileUpdate(context)
-                Toast.makeText(context, "Watermark cleared", Toast.LENGTH_SHORT).show()
+                showFeedback("Watermark cleared")
             },
             onDismiss = { showClearWatermarkDialog = false }
         )
@@ -2123,7 +2203,7 @@ fun ScreenshotCropperScreen(
                 savedWmMode = "text"
                 prefs.edit().putString("wm_mode", "text").apply()
                 showTextWatermarkDialog = false
-                Toast.makeText(context, "Text watermark saved", Toast.LENGTH_SHORT).show()
+                showFeedback("Text watermark saved")
             },
             onClear = {
                 showTextWatermarkDialog = false
@@ -2205,6 +2285,15 @@ private fun OrientationChip(
         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         disabledLabelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     )
+    val chipBorderColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+            selected -> Color(0xFF64C78F).copy(alpha = 0.85f)
+            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "chipBorder"
+    )
     FilterChip(
         selected = selected,
         enabled = enabled,
@@ -2235,14 +2324,7 @@ private fun OrientationChip(
         modifier = Modifier.height(32.dp),
         shape = RoundedCornerShape(14.dp),
         colors = colors,
-        border = BorderStroke(
-            1.2.dp,
-            when {
-                !enabled -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                selected -> Color(0xFF64C78F).copy(alpha = 0.85f)
-                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
-            }
-        )
+        border = BorderStroke(1.2.dp, chipBorderColor)
     )
 }
 

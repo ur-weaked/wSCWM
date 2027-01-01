@@ -21,7 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.OutputStream
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -80,29 +80,6 @@ data class ProcessOutcome(
     val outputSize: Long = 0L,
     val skippedWrite: Boolean = false
 )
-
-private class CountingOutputStream(private val target: OutputStream) : OutputStream() {
-    var bytesWritten: Long = 0L
-        private set
-
-    override fun write(b: Int) {
-        target.write(b)
-        bytesWritten++
-    }
-
-    override fun write(b: ByteArray, off: Int, len: Int) {
-        target.write(b, off, len)
-        bytesWritten += len
-    }
-
-    override fun flush() {
-        target.flush()
-    }
-
-    override fun close() {
-        target.close()
-    }
-}
 
 fun SharedPreferences.readTrim(prefix: String): TrimInsets = TrimInsets(
     top = getInt("${prefix}_trim_top", 0).coerceAtLeast(0),
@@ -733,10 +710,10 @@ object ImageProcessor {
         timestampPosition: String = "bottom-center"
     ): ProcessOutcome = withContext(Dispatchers.IO) {
         var original: Bitmap? = null
-        var cropped: Bitmap? = null
         var outputBitmap: Bitmap? = null
         var watermark: Bitmap? = null
         var scaledWatermark: Bitmap? = null
+        var tempOutputFile: File? = null
 
         try {
             for (attempt in 1..5) {
@@ -783,20 +760,12 @@ object ImageProcessor {
                 )
             }
 
-            cropped = if (plan.bypassCrop) {
-                orig
-            } else {
-                Bitmap.createBitmap(orig, plan.left, plan.top, plan.width, plan.height)
-            }
-
             outputBitmap = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(outputBitmap!!)
-            canvas.drawBitmap(cropped!!, 0f, 0f, null)
+            val srcRect = Rect(plan.left, plan.top, plan.left + plan.width, plan.top + plan.height)
+            val dstRect = Rect(0, 0, plan.width, plan.height)
+            canvas.drawBitmap(orig, srcRect, dstRect, null)
 
-            if (cropped !== original) {
-                cropped?.recycle()
-            }
-            cropped = null
             original?.recycle()
             original = null
 
@@ -853,12 +822,20 @@ object ImageProcessor {
                 )
             }
 
-            var bytesWritten = 0L
+            val tempFile = File.createTempFile("cwm_out_", ".png", context.cacheDir)
+            tempOutputFile = tempFile
+            val compressed = FileOutputStream(tempFile).use { output ->
+                outputBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, output)
+            }
+            if (!compressed) {
+                return@withContext ProcessOutcome(false)
+            }
+            val bytesWritten = tempFile.length()
             context.contentResolver.openOutputStream(targetFileUri, "wt")?.use { output ->
-                val counting = CountingOutputStream(output)
-                outputBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, counting)
-                counting.flush()
-                bytesWritten = counting.bytesWritten
+                tempFile.inputStream().use { input ->
+                    input.copyTo(output)
+                }
+                output.flush()
             } ?: return@withContext ProcessOutcome(false)
 
             ProcessOutcome(
@@ -868,16 +845,13 @@ object ImageProcessor {
                 outputHeight = plan.height,
                 outputSize = bytesWritten
             )
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             ProcessOutcome(false)
         } finally {
+            tempOutputFile?.delete()
             scaledWatermark?.recycle()
             watermark?.recycle()
             outputBitmap?.recycle()
-            if (cropped != null && cropped !== original) {
-                cropped?.recycle()
-            }
             original?.recycle()
         }
     }

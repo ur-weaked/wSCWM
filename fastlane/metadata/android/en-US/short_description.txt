@@ -1,1 +1,1 @@
-Auto-trim screenshots, add image/text watermarks or timestamps, copy offline
+Auto-crop, watermark, and copy screenshots. 100% offline and private.

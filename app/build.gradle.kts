@@ -12,8 +12,8 @@ android {
         applicationId = "com.wscwm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "4.3.5"
+        versionCode = 15
+        versionName = "4.4.0"
     }
 
     val keystoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -61,7 +61,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation(platform("androidx.compose:compose-bom:2025.07.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")

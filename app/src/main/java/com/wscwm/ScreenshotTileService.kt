@@ -42,34 +42,66 @@ class ScreenshotTileService : TileService() {
             val stopIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
                 action = ScreenshotWatcherService.ACTION_STOP_AUTO_EDIT
             }
-            startService(stopIntent)
-            updateTileState(running = false)
+            val stopped = try {
+                startService(stopIntent)
+                true
+            } catch (_: Exception) {
+                false
+            }
+            if (stopped) {
+                updateTileState(running = false)
+            } else {
+                openAppFromTile()
+            }
             return
         }
         val treeUri = prefs.getString("tree_uri", null)
         if (treeUri.isNullOrBlank()) {
-            val openIntent = Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val pendingIntent = PendingIntent.getActivity(
-                    this,
-                    10,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                startActivityAndCollapse(pendingIntent)
-            } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(openIntent)
-            }
+            openAppFromTile()
             return
         }
         val startIntent = Intent(this, ScreenshotWatcherService::class.java).apply {
             action = ScreenshotWatcherService.ACTION_START_AUTO_EDIT
         }
-        ContextCompat.startForegroundService(this, startIntent)
-        updateTileState(running = true)
+        val started = try {
+            ContextCompat.startForegroundService(this, startIntent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (started) {
+            updateTileState(running = true)
+        } else {
+            openAppFromTile()
+        }
+    }
+
+    private fun openAppFromTile() {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val launch = {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val pendingIntent = PendingIntent.getActivity(
+                        this,
+                        10,
+                        openIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    startActivityAndCollapse(pendingIntent)
+                } else {
+                    @Suppress("DEPRECATION")
+                    startActivityAndCollapse(openIntent)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (isLocked) {
+            unlockAndRun { launch() }
+        } else {
+            launch()
+        }
     }
 
     private fun refreshTile() {

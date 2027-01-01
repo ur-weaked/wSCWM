@@ -128,6 +128,7 @@ class ScreenshotWatcherService : Service() {
         if (intent?.action == ACTION_EXIT_APP) {
             isNotificationVisible = false
             _isRunning.value = false
+            prefs.edit().putBoolean("auto_edit_watching", false).apply()
             unregisterObserver()
             ImageProcessor.requestQuickTileUpdate(this)
             sendBroadcast(Intent(BROADCAST_EXIT_APP).setPackage(packageName))
@@ -145,7 +146,7 @@ class ScreenshotWatcherService : Service() {
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = _isRunning.value))
             ImageProcessor.requestQuickTileUpdate(this)
-            return START_STICKY
+            return if (_isRunning.value) START_STICKY else START_NOT_STICKY
         }
         if (intent?.action == ACTION_TOGGLE_TIMESTAMP) {
             val hasImage = File(filesDir, "watermark.png").exists()
@@ -160,17 +161,26 @@ class ScreenshotWatcherService : Service() {
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = _isRunning.value))
             ImageProcessor.requestQuickTileUpdate(this)
-            return START_STICKY
+            return if (_isRunning.value) START_STICKY else START_NOT_STICKY
         }
         if (intent?.action == ACTION_STOP_AUTO_EDIT) {
             _isRunning.value = false
+            prefs.edit().putBoolean("auto_edit_watching", false).apply()
             unregisterObserver()
             isNotificationVisible = true
             startForeground(1001, createNotification(watching = false))
             ImageProcessor.requestQuickTileUpdate(this)
-            return START_STICKY
+            return START_NOT_STICKY
+        }
+        if (intent == null && !prefs.getBoolean("auto_edit_watching", false)) {
+            _isRunning.value = false
+            unregisterObserver()
+            ImageProcessor.requestQuickTileUpdate(this)
+            stopSelf()
+            return START_NOT_STICKY
         }
         isNotificationVisible = true
+        prefs.edit().putBoolean("auto_edit_watching", true).apply()
         startForeground(1001, createNotification(watching = true))
         if (!_isRunning.value) {
             watcherStartedAtSec = System.currentTimeMillis() / 1000L
@@ -487,7 +497,8 @@ class ScreenshotWatcherService : Service() {
     private fun resolveDirectDocumentUri(treeUri: Uri, displayName: String): Uri? {
         return try {
             val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
-            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, "${treeDocId}/${displayName}")
+            val childDocId = if (treeDocId.endsWith(":")) "${treeDocId}${displayName}" else "${treeDocId}/${displayName}"
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childDocId)
             val exists = contentResolver.query(
                 docUri,
                 arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
@@ -587,12 +598,21 @@ class ScreenshotWatcherService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            try {
+                manager.deleteNotificationChannel("watcher_channel")
+            } catch (_: Exception) {
+            }
             val channel = NotificationChannel(
-                "watcher_channel",
+                "watcher_channel_v2",
                 "Screenshot Auto-Edit",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
         }
     }
 
@@ -675,12 +695,13 @@ class ScreenshotWatcherService : Service() {
         } else {
             statusText
         }
-        val builder = NotificationCompat.Builder(this, "watcher_channel")
+        val builder = NotificationCompat.Builder(this, "watcher_channel_v2")
             .setContentTitle("Screenshot CWM")
             .setContentText(statusText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setSmallIcon(R.drawable.ic_stat_cwm)
             .setColor(0xFF348658.toInt())
+            .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)
         if (enabledActions.contains(ImageProcessor.NOTIF_ACTION_POWER)) {
             builder.addAction(0, if (watching) "Pause" else "Start", togglePendingIntent)
@@ -724,9 +745,24 @@ class ScreenshotWatcherService : Service() {
             builder.addAction(0, "Exit", exitPendingIntent)
         }
         return builder
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setOngoing(true)
             .build()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            super.onTimeout(startId, fgsType)
+        }
+        isNotificationVisible = false
+        _isRunning.value = false
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean("auto_edit_watching", false).apply()
+        }
+        unregisterObserver()
+        ImageProcessor.requestQuickTileUpdate(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
     }
 
     override fun onDestroy() {

@@ -1,14 +1,12 @@
-Screenshot CWM is a 100% offline Android utility that keeps your screenshots clean and ready to share.
+Open-source, 100% offline, and no unnecessary permissions. Everything stays on your phone. Automatically crops, adds a watermark or timestamp, and copies your screenshots to the clipboard.
 
-It automatically watches your chosen Screenshots folder, trims unwanted status and navigation bars from fullscreen and long scrolling screenshots, optionally adds an image or text watermark and timestamp, copies the finished image to your clipboard, and plays a short chime.
-
-Features:
-- Completely offline: zero internet permission, no ads, and no tracking.
-- Separate Portrait and Landscape trims for Top, Bottom, Left, and Right edges.
-- Automatically skips cropping on partial screenshots smaller than your screen while still applying watermarks and clipboard copy.
-- Live preview on your real screenshots before starting Auto-Edit.
-- Image and Text watermarks with single placement or repeating patterns, plus optional Timestamp.
-- Quick Settings tile with active-state icons and a compact long-press picker popup.
-- Customizable notification controls (up to 3 buttons: Pause / Start, Watermark, Timestamp, Exit).
-- Supports Android monochrome themed launcher icons.
-- Copy confirmation chime that respects Silent and Vibrate modes.
+What it does:
+- Automatically detects new screenshots and trims status and navigation bars from fullscreen and long scrolling screenshots, adapting to portrait and landscape.
+- Add a PNG logo, custom text, or a timestamp. Image and text watermarks keep their own saved placement for easy switching.
+- Copies finished screenshots straight to your clipboard.
+- Fast and quiet, even if you have thousands of photos saved.
+- Smaller screenshots skip cropping, and captures with no active edits are copied untouched.
+- Quick Settings tile and popup to start, pause, or switch watermarks without opening the app.
+- Notification controls to see when Auto-Edit is active and use customizable quick buttons.
+- Live preview on your own screenshot before starting Auto-Edit.
+- 100% offline and private: no internet permission, no ads, and no tracking.
