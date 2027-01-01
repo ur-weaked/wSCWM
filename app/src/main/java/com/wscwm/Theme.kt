@@ -1,10 +1,11 @@
 package com.wscwm
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -136,6 +137,18 @@ internal val AppLightColorScheme = lightColorScheme(
     onErrorContainer = Color(0xFF410E0B)
 )
 
+internal fun appExpandTransition(durationMillis: Int = 180): EnterTransition =
+    fadeIn(tween(durationMillis = durationMillis.coerceAtMost(140))) +
+        expandVertically(
+            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)
+        )
+
+internal fun appCollapseTransition(durationMillis: Int = 150): ExitTransition =
+    fadeOut(tween(durationMillis = durationMillis.coerceAtMost(100))) +
+        shrinkVertically(
+            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)
+        )
+
 @Composable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
@@ -146,7 +159,7 @@ internal fun GlassCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.2.dp, borderColor),
         content = {
             Column(
@@ -201,8 +214,8 @@ internal fun CollapsibleGlassCard(
                 )
                 AnimatedVisibility(
                     visible = !expanded,
-                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+                    enter = fadeIn(tween(durationMillis = 140)),
+                    exit = ExitTransition.None
                 ) {
                     Text(
                         text = if (showCollapsedUnsaved) "Unsaved · ${summary}" else summary,
@@ -219,15 +232,8 @@ internal fun CollapsibleGlassCard(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(tween(200)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ),
-            exit = fadeOut(tween(140)) + shrinkVertically(
-                animationSpec = tween(durationMillis = 200)
-            )
+            enter = appExpandTransition(durationMillis = 190),
+            exit = appCollapseTransition(durationMillis = 150)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -248,10 +254,7 @@ internal fun ExpandChevron(expanded: Boolean) {
     val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
         label = "chevronRotation"
     )
     Canvas(

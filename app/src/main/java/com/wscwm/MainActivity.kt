@@ -756,7 +756,11 @@ fun ScreenshotCropperScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = hasUnsavedTrim) {
+                AnimatedVisibility(
+                    visible = hasUnsavedTrim,
+                    enter = appExpandTransition(160),
+                    exit = appCollapseTransition(130)
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
@@ -1282,7 +1286,11 @@ fun ScreenshotCropperScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = hasUnsavedWatermark || missingWmAsset) {
+                AnimatedVisibility(
+                    visible = hasUnsavedWatermark || missingWmAsset,
+                    enter = appExpandTransition(160),
+                    exit = appCollapseTransition(130)
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
@@ -1444,7 +1452,11 @@ fun ScreenshotCropperScreen(
                     ExpandChevron(expanded = expandCustomMargin)
                 }
 
-                AnimatedVisibility(visible = expandCustomMargin) {
+                AnimatedVisibility(
+                    visible = expandCustomMargin,
+                    enter = appExpandTransition(180),
+                    exit = appCollapseTransition(140)
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1474,7 +1486,11 @@ fun ScreenshotCropperScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        AnimatedVisibility(visible = hasUnsavedMargin) {
+                        AnimatedVisibility(
+                            visible = hasUnsavedMargin,
+                            enter = appExpandTransition(160),
+                            exit = appCollapseTransition(130)
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
@@ -1568,7 +1584,11 @@ fun ScreenshotCropperScreen(
                     ExpandChevron(expanded = expandNotifControls)
                 }
 
-                AnimatedVisibility(visible = expandNotifControls) {
+                AnimatedVisibility(
+                    visible = expandNotifControls,
+                    enter = appExpandTransition(180),
+                    exit = appCollapseTransition(140)
+                ) {
                     val atMax = effectiveNotifActions.size >= ImageProcessor.NOTIF_MAX_ACTIONS
                     fun toggleNotifPill(key: String) {
                         val next = notifActions.toMutableSet()
@@ -1772,7 +1792,11 @@ fun ScreenshotCropperScreen(
                     ExpandChevron(expanded = expandCustomScreen)
                 }
 
-                AnimatedVisibility(visible = expandCustomScreen) {
+                AnimatedVisibility(
+                    visible = expandCustomScreen,
+                    enter = appExpandTransition(180),
+                    exit = appCollapseTransition(140)
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1815,7 +1839,11 @@ fun ScreenshotCropperScreen(
                             )
                         }
 
-                        AnimatedVisibility(visible = hasUnsavedScreen) {
+                        AnimatedVisibility(
+                            visible = hasUnsavedScreen,
+                            enter = appExpandTransition(160),
+                            exit = appCollapseTransition(130)
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
 
