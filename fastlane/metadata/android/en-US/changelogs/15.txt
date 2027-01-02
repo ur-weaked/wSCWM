@@ -1,8 +1,8 @@
 4.4.0
 
-- Smoother animations and cleaner emerald light/dark theming.
-- Built-in notification banners for save and reset feedback.
+- Smoother card transitions and cleaner green light/dark theming.
+- In-app banners for save and reset feedback.
 - Tap image or text watermark previews to edit them quickly.
 - Notification stays visible in the main shade instead of Silent.
 - More reliable Quick Settings tile and updated Obtainium icon.
-- Bug fixes and general polish.
+- Safer saving, lower memory on long screenshots, and bug fixes.

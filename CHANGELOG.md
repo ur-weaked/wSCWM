@@ -3,14 +3,20 @@
 ## 4.4.0
 **Improved**
 - **Refreshed Theme & Consistency:** Updated light and dark surface layering, shared shapes, text styles, and unsaved status colors while keeping the signature green look. The Quick Settings popup continues to follow system wallpaper colors.
-- **Smoother Animations & Transitions:** Added a smoothly rotating expand/collapse arrow, gentle card resizing, soft fades when switching **Portrait / Landscape** or **None / Image / Text**, animated border and button color transitions, and a subtle pop on circular checkmark toggles with larger touch targets.
-- **Themed Snackbar Feedback:** Replaced plain system popups on the main screen with themed snackbars above the bottom **Start Auto-Edit** bar.
+- **Smoother Animations & Transitions:** Added a smoothly rotating expand/collapse arrow, faster unified card and Save bar transitions over opaque card surfaces (eliminating resize lag), soft fades when switching **Portrait / Landscape** or **None / Image / Text**, animated border and button color transitions, and a subtle pop on circular checkmark toggles with larger touch targets.
+- **Themed Snackbar Feedback:** Replaced plain system popups on the main screen with themed in-app snackbars positioned above the bottom **Start Auto-Edit** bar and the keyboard.
 - **Tappable Watermark Previews:** Tap the **Image** preview slot to pick a PNG or tap the **Text** preview slot to open **Edit Text**.
-- **Notification Visibility:** Moved the active notification to a default-importance channel (silent, no vibration, alert once) so it stays visible in the main shade instead of tucked under Silent on Android 13+.
-- **Quick Settings Tile Reliability:** Hardened tile taps with safe error handling and lock-screen handling so the tile stays responsive and in sync.
+- **Current Timestamp Example:** Replaced the hardcoded example date on the **Add Timestamp** subtitle with a snapshot of the current date and time while keeping `e.g.` and **Edit Text** format notation (`ddMMMyy HH:mm`) clear.
 - **Updated Obtainium Icon:** Replaced the generic download icon in **App Info** with the official Obtainium logo.
 - **Updated UI Libraries:** Upgraded **Compose BOM** to `2025.07.00` (Compose 1.8 / Material 3 1.3.2) while keeping the existing build toolchain.
 - **Clearer Docs & Simpler Release Notes:** Updated README, store descriptions, in-app **About** and **Instructions**, and shortened store release notes for easier reading.
+
+**Fixed**
+- **Notification Visibility:** Moved the active notification to a default-importance channel (silent, no vibration, alert once) and removed the forced silent flag so it stays visible in the main shade instead of tucked under Silent on Android 13+.
+- **Quick Settings Tile Reliability:** Hardened tile taps with safe error handling and lock-screen handling so the tile stays responsive and in sync.
+- **Paused State Reliability:** Kept Auto-Edit paused instead of restarting itself if Android kills and restarts the service in the background.
+- **Safer Saving & Lower Memory:** Saves finished screenshots through a temporary file before overwriting (protecting originals if saving fails) and avoids keeping an extra cropped copy in memory, cutting peak RAM on long scrolling screenshots.
+- **Android 15 Background Timeout & Safeguards:** Handles Android 15's 6-hour foreground service timeout cleanly, guards external store links and service starts against rare crashes, and handles root storage folder lookups cleanly.
 
 ## 4.3.5
 **Improved**

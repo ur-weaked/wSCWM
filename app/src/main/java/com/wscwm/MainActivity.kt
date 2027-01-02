@@ -185,6 +185,7 @@ fun ScreenshotCropperScreen(
     val prefs = remember { context.getSharedPreferences("app_settings", Context.MODE_PRIVATE) }
     val (detectedScreenW, detectedScreenH) = remember { ImageProcessor.getDeviceScreenSize(context) }
     val appVersionName = remember { getAppVersionName(context) }
+    val timestampExample = remember { ImageProcessor.formatTimestampText() }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
 
@@ -1265,7 +1266,7 @@ fun ScreenshotCropperScreen(
 
                     CircularToggleRow(
                         title = "Add Timestamp",
-                        subtitle = "Monospace date & time (e.g. 11Dec26 09:26)",
+                        subtitle = "Monospace date & time (e.g. ${timestampExample})",
                         checked = addTimestamp,
                         onCheckedChange = { addTimestamp = it }
                     )
